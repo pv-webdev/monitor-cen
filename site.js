@@ -189,7 +189,7 @@ function renderChart() {
   const x = i => L + (i / Math.max(1, dates.length - 1)) * (W - L - 6);
   const y = v => T + (1 - (v - (lo - padY)) / (hi - lo + 2 * padY)) * (H - T - B);
   // categorical palette for 5 series: brand blue first, then hues that stay apart in light and dark mode
-  const colors = ["var(--accent)", "#2dd4bf", "#f5b454", "#e879f9", "#98a2b6"];
+  const colors = ["#ffb547", "#5ee7ff", "#ff6f91", "#7cf2b0", "#b9a6ff"];
   let grid = "";
   for (let k = 0; k <= 4; k++) {
     const v = lo - padY + ((hi - lo + 2 * padY) * k) / 4;
@@ -202,6 +202,9 @@ function renderChart() {
     s.forEach((v, j) => { if (v === null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(j).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
     return `<path d="${d}" stroke="${colors[i]}" style="animation-delay:${i * 120}ms"><title>${esc(names[i])}</title></path>`;
   }).reverse().join("");
+  // hand the same series to the 3D view (ribbons.js)
+  window.monitorSeries = { names, series, dates, cur, colors };
+  dispatchEvent(new CustomEvent("monitor:series"));
   $("[data-chart]").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("chart.title"))}">${grid}${paths}</svg>`;
   $("[data-legend]").innerHTML = names.map((n, i) => {
     const last = [...series[i]].reverse().find(v => v !== null);
