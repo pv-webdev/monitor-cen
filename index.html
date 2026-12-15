@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor cen: ceny konkurencji w Excelu codziennie</title>
+<meta name="description" content="Skrypt w Pythonie sprawdza ceny w sklepach, zapisuje historię i przygotowuje raport w Excelu.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231d4ed8%22/%3E%3Cpath d=%22M6 22l6-7 5 4 9-11%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<style>
+:root {
+  --bg: #f3f4f6; --surface: #fbfbfc; --ink: #0f1420; --muted: #586070; --line: #dfe3ea; --grid: #eaedf2;
+  --accent: #1d4ed8; --accent-ink: #f5f8ff; --accent-soft: #e3eafc; --good: #0f7a55; --bad: #b42318; --low: #fff4d6;
+  --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* radius rule: buttons 8px, cards 14px */
+  --r-btn: 8px; --r-card: 14px; --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0c0f15; --surface: #141923; --ink: #e8ecf3; --muted: #9aa3b4; --line: #252c39; --grid: #1c222d;
+    --accent: #7aa2ff; --accent-ink: #0b1020; --accent-soft: #18233d; --good: #4ad6a0; --bad: #ff8576; --low: #3a3115; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; line-height: 1.1; letter-spacing: -.02em; font-weight: 600; }
+h2 { font-size: clamp(28px, 3.1vw, 40px); }
+p { margin: 0; }
+a { color: inherit; }
+.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+.muted { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: var(--r-btn); border: 1px solid transparent; font: 500 15px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .2s var(--ease), filter .2s, border-color .2s; }
+.btn:active { transform: translateY(1px); }
+.btn i { font-size: 19px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.btn-ghost:hover { border-color: var(--muted); }
+
+.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+.logo-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 19px; }
+.nav { display: flex; gap: 22px; margin-right: auto; }
+.nav a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; }
+.nav a:hover { color: var(--ink); }
+.lang { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--surface); }
+.lang:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lang select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: 500 14px/1 var(--sans); cursor: pointer; outline: none; }
+.lang option { color: #0f1420; background: #fbfbfc; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 48px; align-items: center; padding-block: 64px 72px; }
+.hero h1 { font-size: clamp(36px, 4.4vw, 56px); }
+.hero h1 em { display: block; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .sub { margin-top: 20px; font-size: 18px; color: var(--muted); max-width: 46ch; }
+.hero .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 22px; min-width: 0; }
+.chart-card h3 { font-size: 15px; font-weight: 500; color: var(--muted); }
+.chart svg { display: block; width: 100%; height: auto; margin-top: 14px; overflow: visible; }
+.chart .axis { font: 11px var(--mono); fill: var(--muted); }
+.chart .gl { stroke: var(--grid); }
+.chart path { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.legend { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.legend li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.legend i { flex: none; width: 18px; height: 3px; border-radius: 2px; }
+.legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend .mono { margin-left: auto; font: 12.5px var(--mono); color: var(--muted); }
+.skeleton { height: 300px; border-radius: 10px; background: linear-gradient(90deg, var(--grid), var(--accent-soft), var(--grid)); background-size: 200% 100%; animation: sh 1.2s linear infinite; }
+@keyframes sh { to { background-position: -200% 0; } }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kpi span { display: block; font-size: 14px; color: var(--muted); }
+.kpi strong { display: block; margin-top: 8px; font: 500 34px/1 var(--mono); letter-spacing: -.03em; }
+.kpi.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kpi.main span { color: color-mix(in srgb, var(--accent-ink) 80%, transparent); }
+
+.report { padding-block: 88px 0; }
+.report .sub { margin-top: 12px; max-width: 64ch; }
+.sheet { margin-top: 28px; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--surface); }
+.fx { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); font: 13px var(--mono); color: var(--muted); }
+.fx b { color: var(--accent); font-weight: 500; }
+.fx output { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-wrap { overflow: auto; max-height: 540px; }
+table.xls { border-collapse: collapse; font: 13px/1.3 var(--sans); min-width: 100%; }
+table.xls th, table.xls td { border: 1px solid var(--grid); padding: 6px 10px; white-space: nowrap; }
+table.xls thead th, table.xls tbody th { position: sticky; background: color-mix(in srgb, var(--grid) 70%, var(--surface)); color: var(--muted); font: 500 12px var(--mono); text-align: center; z-index: 1; }
+table.xls thead th { top: 0; } table.xls tbody th { left: 0; min-width: 40px; }
+table.xls td { cursor: cell; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+table.xls td.n { text-align: right; font-family: var(--mono); }
+table.xls td.h { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+table.xls td.t { font-weight: 600; font-size: 16px; } table.xls td.s { font-weight: 600; color: var(--accent); }
+table.xls td.a { color: var(--accent); text-decoration: underline; }
+table.xls td.pos { color: var(--bad); font-weight: 600; } table.xls td.neg { color: var(--good); font-weight: 600; }
+table.xls td.warn { color: var(--bad); font-style: italic; }
+table.xls tr.low td { background: var(--low); }
+table.xls td.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabs { display: flex; gap: 2px; padding: 0 10px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--grid) 50%, var(--surface)); overflow-x: auto; }
+.tabs button { padding: 10px 16px; border: 0; border-top: 2px solid transparent; background: transparent; color: var(--muted); font: 500 13px var(--sans); cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { border-top-color: var(--accent); color: var(--ink); background: var(--surface); }
+.note { display: flex; gap: 10px; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.note i { color: var(--accent); font-size: 18px; margin-top: 2px; }
+
+.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; padding-block: 88px; }
+.steps { display: grid; gap: 26px; margin: 28px 0 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 16px; }
+.steps i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 22px; }
+.steps h3 { font-size: 17px; }
+.steps p { margin-top: 4px; color: var(--muted); }
+pre { margin: 28px 0 0; padding: 22px; border-radius: var(--r-card); background: #0f1420; color: #dbe3f4; font: 13.5px/1.75 var(--mono); overflow-x: auto; }
+pre .c { color: #8792a8; }
+.offer { display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; padding: 40px; margin-bottom: 88px; border-radius: var(--r-card); background: var(--accent); color: var(--accent-ink); }
+.offer p { margin-top: 10px; max-width: 60ch; color: color-mix(in srgb, var(--accent-ink) 82%, transparent); }
+.offer .btn { background: var(--accent-ink); color: var(--accent); }
+footer { padding: 28px 0 40px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chart path { stroke-dasharray: 2000; animation: draw 1.6s var(--ease) both; }
+  @keyframes draw { from { stroke-dashoffset: 2000; } to { stroke-dashoffset: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+@media (max-width: 960px) {
+  .hero, .how { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .wrap { width: min(1200px, 100% - 32px); }
+  .nav { display: none; }
+  .top .wrap { justify-content: space-between; }
+  .hero { padding-block: 40px 56px; }
+  .hero .actions .btn { flex: 1; justify-content: center; }
+  .kpi strong { font-size: 28px; }
+  .offer { padding: 28px 22px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#"><span class="logo-mark" aria-hidden="true"><i class="ph ph-chart-line-down"></i></span><span data-i18n="brand">Monitor cen</span></a>
+    <nav class="nav">
+      <a href="#raport" data-i18n="nav.report">Raport</a>
+      <a href="#jak" data-i18n="nav.how">Jak działa</a>
+      <a data-repo href="#" data-i18n="nav.code">Kod</a>
+    </nav>
+    <label class="lang">
+      <i class="ph ph-globe" aria-hidden="true"></i>
+      <span class="sr-only" data-i18n="lang.label">Język</span>
+      <select id="lang"><option value="pl" lang="pl">PL</option><option value="en" lang="en">EN</option><option value="uk" lang="uk">UA</option><option value="ru" lang="ru">RU</option></select>
+    </label>
+  </div>
+</header>
+
+<main>
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div>
+      <h1 id="hero-title" data-i18n-html="hero.title"></h1>
+      <p class="sub" data-i18n="hero.sub"></p>
+      <div class="actions">
+        <a class="btn btn-primary" data-xlsx href="examples/report-pl.xlsx" download><i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i><span data-i18n="hero.download"></span></a>
+        <a class="btn btn-ghost" data-repo href="#"><i class="ph ph-github-logo" aria-hidden="true"></i><span data-i18n="hero.code"></span></a>
+      </div>
+    </div>
+    <div class="card chart-card chart">
+      <h3 data-i18n="chart.title"></h3>
+      <div data-chart><div class="skeleton" aria-hidden="true"></div></div>
+      <ul class="legend" data-legend></ul>
+    </div>
+  </section>
+
+  <div class="wrap kpis" data-kpis></div>
+
+  <section class="wrap report" id="raport" aria-labelledby="rep-title">
+    <h2 id="rep-title" data-i18n="report.title"></h2>
+    <p class="sub muted" data-i18n="report.sub"></p>
+    <div class="sheet">
+      <div class="fx"><b>fx</b><output data-fx></output></div>
+      <div class="grid-wrap" data-grid><p class="muted" style="padding:20px" data-i18n="loading"></p></div>
+      <div class="tabs" role="tablist" data-tabs></div>
+    </div>
+    <p class="note"><i class="ph ph-info" aria-hidden="true"></i><span data-i18n="note.demo"></span></p>
+  </section>
+
+  <section class="wrap how" id="jak">
+    <div>
+      <h2 data-i18n="how.title"></h2>
+      <ul class="steps">
+        <li><i class="ph ph-hand-waving" aria-hidden="true"></i><div><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1.p"></p></div></li>
+        <li><i class="ph ph-database" aria-hidden="true"></i><div><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2.p"></p></div></li>
+        <li><i class="ph ph-alarm" aria-hidden="true"></i><div><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3.p"></p></div></li>
+      </ul>
+    </div>
+    <div>
+      <h2 data-i18n="code.title"></h2>
+<pre><span class="c"># pip install -r requirements.txt</span>
+python monitor.py scrape --categories travel_2 mystery_3
+python monitor.py report --out raport.xlsx --lang pl
+
+<span class="c"># demo: scan + 30 days of sample history + report</span>
+python monitor.py demo --out raport-przyklad.xlsx
+
+<span class="c"># every morning at 7:00 (Windows)</span>
+schtasks /create /sc daily /st 07:00 /tn "Monitor cen" ^
+  /tr "python C:\monitor\monitor.py scrape"
+
+<span class="c"># tests (offline, saved pages)</span>
+python -m pytest</pre>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="offer" aria-labelledby="offer-title">
+      <div><h2 id="offer-title" data-i18n="offer.title"></h2><p data-i18n="offer.p"></p></div>
+      <a class="btn" data-portfolio href="#"><span data-i18n="offer.cta"></span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap"><span data-i18n="footer"></span><span>Python · requests · BeautifulSoup · SQLite · openpyxl</span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
+<script src="site.js" defer></script>
+</body>
+</html>

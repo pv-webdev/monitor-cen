@@ -1,0 +1,115 @@
+"""Offline tests: saved pages from the sandbox shop, a fake HTTP session, a temporary database."""
+from pathlib import Path
+
+import openpyxl
+import pytest
+import requests
+
+import monitor as m
+
+FIX = Path(__file__).parent / "fixtures"
+PAGE1 = "https://books.toscrape.com/catalogue/category/books/mystery_3/index.html"
+
+
+@pytest.mark.parametrize("raw,want", [
+    ("£45.17", 45.17), ("1 299,00 zł", 1299.0), ("1.299,00", 1299.0), ("1,299.00", 1299.0),
+    ("49,9", 49.9), ("PLN 12", 12.0), ("brak", None),
+])
+def test_parse_number(raw, want):
+    assert m.parse_number(raw) == want
+
+
+def test_parse_price_currency():
+    assert m.parse_price("£45.17") == (45.17, "GBP")
+    assert m.parse_price("49,90 zł") == (49.9, "PLN")
+
+
+def test_parse_category_page_and_pagination():
+    items, nxt, cat = m.parse_category((FIX / "mystery_page1.html").read_text(encoding="utf-8"), PAGE1)
+    assert cat == "Mystery"
+    assert len(items) == 20
+    assert nxt.endswith("/mystery_3/page-2.html")
+    first = items[0]
+    assert first["currency"] == "GBP" and first["price"] > 0
+    assert first["url"].startswith("https://books.toscrape.com/catalogue/") and first["sku"]
+    assert first["rating"] in range(1, 6) and isinstance(first["in_stock"], bool)
+    items2, nxt2, _ = m.parse_category((FIX / "mystery_page2.html").read_text(encoding="utf-8"), nxt)
+    assert nxt2 is None and len(items2) == 12
+    assert not {i["sku"] for i in items} & {i["sku"] for i in items2}
+
+
+class FakeResponse:
+    def __init__(self, text, status=200, ctype="text/html"):
+        self.text, self.status_code, self.headers, self.encoding = text, status, {"content-type": ctype}, None
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(str(self.status_code))
+
+
+class FakeSession:
+    def __init__(self, pages, robots=""):
+        self.pages, self.robots, self.calls, self.headers = pages, robots, [], {}
+
+    def get(self, url, timeout=None):
+        self.calls.append(url)
+        if url.endswith("/robots.txt"):
+            return FakeResponse(self.robots, 200 if self.robots else 404)
+        page = self.pages[url]
+        return page.pop(0) if isinstance(page, list) else page
+
+
+def test_fetcher_respects_robots():
+    f = m.Fetcher(delay=0, session=FakeSession({}, robots=f"User-agent: *\nDisallow: /catalogue/"))
+    with pytest.raises(PermissionError):
+        f.get(PAGE1)
+
+
+def test_fetcher_retries_on_server_error(monkeypatch):
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    s = FakeSession({PAGE1: [FakeResponse("", 503), FakeResponse("<html>ok</html>")]})
+    assert m.Fetcher(delay=0, session=s).get(PAGE1) == "<html>ok</html>"
+    assert s.calls.count(PAGE1) == 2
+
+
+def test_scrape_follows_pages(monkeypatch):
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    page2 = PAGE1.replace("index.html", "page-2.html")
+    s = FakeSession({PAGE1: FakeResponse((FIX / "mystery_page1.html").read_text(encoding="utf-8")),
+                     page2: FakeResponse((FIX / "mystery_page2.html").read_text(encoding="utf-8"))})
+    items = m.scrape(["mystery_3"], m.Fetcher(delay=0, session=s), log=lambda *_: None)
+    assert len(items) == 32
+
+
+def test_history_and_report(tmp_path):
+    items, _, _ = m.parse_category((FIX / "mystery_page1.html").read_text(encoding="utf-8"), PAGE1)
+    db = m.connect(tmp_path / "p.db")
+    m.save_snapshot(db, "2026-12-15", items)
+    added = m.seed_demo_history(db, "2026-12-15", days=30)
+    assert added == 20 * 29
+    # real prices are never overwritten by demo rows
+    assert db.execute("SELECT COUNT(*) FROM prices WHERE day='2026-12-15' AND source='scrape'").fetchone()[0] == 20
+
+    data = m.analyse(db, 30)
+    assert data["last"] == "2026-12-15" and data["prev"] == "2026-12-14" and len(data["days"]) == 30
+    changed = [r for r in data["rows"] if r["change"]]
+    assert changed, "demo history should produce some changes since yesterday"
+    for r in data["rows"]:
+        assert r["min"] <= r["price"] <= r["max"]
+        if r["before"]:
+            assert abs(r["change_pct"] - (r["price"] / r["before"] - 1)) < 1e-9
+
+    for lang in m.T:
+        assert set(m.T[lang]) == set(m.T["pl"]), lang
+        for key in ("s_sum", "s_today", "s_hist", "s_chart"):
+            name = m.T[lang][key]
+            assert name.lower() != "history" and len(name) <= 31 and not set(name) & set("[]:*?/\\"), (lang, name)
+        out = m.build_report(data, tmp_path / f"r-{lang}.xlsx", lang)
+        wb = openpyxl.load_workbook(out)
+        t = m.T[lang]
+        assert wb.sheetnames == [t["s_sum"], t["s_today"], t["s_hist"], t["s_chart"]]
+        today = wb[t["s_today"]]
+        assert today.max_row == 21 and today["A2"].hyperlink is not None
+        assert wb[t["s_hist"]].max_row == 20 * 30 + 1
+        assert len(wb[t["s_chart"]]._charts) == 1
+        assert t["demo"].split("{d}")[0] in str(wb[t["s_sum"]]["A4"].value)
