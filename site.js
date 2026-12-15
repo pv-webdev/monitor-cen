@@ -172,24 +172,14 @@ function show(cell) {
   return { text: String(v) };
 }
 
-function renderChart() {
-  const ws = wb.worksheets[3];
-  const names = [], series = [], dates = [];
-  ws.getRow(1).eachCell((c, i) => { if (i > 1) { names.push(String(c.value)); series.push([]); } });
-  for (let r = 2; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r), d = row.getCell(1).value;
-    if (!(d instanceof Date)) continue;
-    dates.push(d);
-    series.forEach((s, i) => s.push(typeof row.getCell(i + 2).value === "number" ? row.getCell(i + 2).value : null));
-  }
-  const cur = (ws.getRow(2).getCell(2).numFmt.match(/"([^"0#,.]+)"/) || [, ""])[1];
+/* line chart of the 5 series as SVG; the hero card and the report's chart sheet share it */
+const CH = { L: 44, R: 6, B: 24, T: 8 };
+function lineSvg({ names, series, dates, cur }, colors, W, H, extra = "") {
+  const { L, R, B, T } = CH;
   const all = series.flat().filter(v => v !== null);
   const lo = Math.min(...all), hi = Math.max(...all), padY = (hi - lo) * 0.08 || 1;
-  const W = 560, H = 280, L = 44, B = 24, T = 8;
-  const x = i => L + (i / Math.max(1, dates.length - 1)) * (W - L - 6);
+  const x = i => L + (i / Math.max(1, dates.length - 1)) * (W - L - R);
   const y = v => T + (1 - (v - (lo - padY)) / (hi - lo + 2 * padY)) * (H - T - B);
-  // categorical palette for 5 series: brand blue first, then hues that stay apart in light and dark mode
-  const colors = ["#ffb547", "#5ee7ff", "#ff6f91", "#7cf2b0", "#b9a6ff"];
   let grid = "";
   for (let k = 0; k <= 4; k++) {
     const v = lo - padY + ((hi - lo + 2 * padY) * k) / 4;
@@ -202,10 +192,26 @@ function renderChart() {
     s.forEach((v, j) => { if (v === null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(j).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
     return `<path d="${d}" stroke="${colors[i]}" style="animation-delay:${i * 120}ms"><title>${esc(names[i])}</title></path>`;
   }).reverse().join("");
-  // hand the same series to the 3D view (ribbons.js)
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("chart.title"))}">${grid}${paths}${extra}</svg>`;
+}
+
+function renderChart() {
+  const ws = wb.worksheets[3];
+  const names = [], series = [], dates = [];
+  ws.getRow(1).eachCell((c, i) => { if (i > 1) { names.push(String(c.value)); series.push([]); } });
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r), d = row.getCell(1).value;
+    if (!(d instanceof Date)) continue;
+    dates.push(d);
+    series.forEach((s, i) => s.push(typeof row.getCell(i + 2).value === "number" ? row.getCell(i + 2).value : null));
+  }
+  const cur = (ws.getRow(2).getCell(2).numFmt.match(/"([^"0#,.]+)"/) || [, ""])[1];
+  // categorical palette for 5 series: hues that stay apart on the dark page
+  const colors = ["#ffb547", "#5ee7ff", "#ff6f91", "#7cf2b0", "#b9a6ff"];
+  // hand the same series to the 3D view (ribbons.js) and to the chart drawn on the report's "chart" sheet
   window.monitorSeries = { names, series, dates, cur, colors };
   dispatchEvent(new CustomEvent("monitor:series"));
-  $("[data-chart]").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("chart.title"))}">${grid}${paths}</svg>`;
+  $("[data-chart]").innerHTML = lineSvg(window.monitorSeries, colors, 560, 280);
   $("[data-legend]").innerHTML = names.map((n, i) => {
     const last = [...series[i]].reverse().find(v => v !== null);
     return `<li><i style="background:${colors[i]}"></i><span>${esc(n)}</span><span class="mono">${cur}${last?.toFixed(2) ?? ""}</span></li>`;
@@ -247,7 +253,7 @@ function renderTicker() {
   $("[data-ticker]").innerHTML = html + html; // two copies make the loop seamless
 }
 
-function renderSheet() {
+function renderSheet(flip) {
   const sheets = wb.worksheets;
   $("[data-tabs]").innerHTML = sheets.map((s, i) => `<button type="button" role="tab" aria-selected="${i === active}" data-sheet="${i}">${esc(s.name)}</button>`).join("");
   const ws = sheets[active];
@@ -258,7 +264,7 @@ function renderSheet() {
   for (let r = 1; r <= maxRow; r++) {
     const row = ws.getRow(r);
     const low = lowCol && r > 1 && String(row.getCell(lowCol).value || "") !== "";
-    html += `<tr${low ? ' class="low"' : ""}><th>${r}</th>`;
+    html += `<tr${low ? ' class="low"' : ""} style="--r:${Math.min(r, 32)}"><th>${r}</th>`;
     for (let c = 1; c <= maxCol; c++) {
       const cell = row.getCell(c), s = show(cell);
       const cls = [s.num && "n", cell.fill?.fgColor?.argb?.endsWith("1D4ED8") && "h", cell.font?.size >= 20 && "t", cell.font?.size === 13 && "s",
@@ -267,9 +273,97 @@ function renderSheet() {
     }
     html += "</tr>";
   }
-  $("[data-grid]").innerHTML = html + "</tbody></table>";
+  const gridEl = $("[data-grid]");
+  gridEl.innerHTML = html + "</tbody></table>";
   $("[data-fx]").textContent = "";
+  // rows fill in like a fresh file opening; a tab switch turns the page like a sheet
+  const table = $("table.xls", gridEl);
+  if (sheetSeen) table.classList.add("play");
+  if (flip) { gridEl.classList.remove("flip"); void gridEl.offsetWidth; gridEl.classList.add("flip"); }
+  // the report's native Excel chart sits on the chart sheet at G2, so the preview draws it there too
+  if (active === wb.worksheets.length - 1 && window.monitorSeries) {
+    const at = $('[data-addr="G2"]', gridEl) || $('[data-addr="F2"]', gridEl);
+    const box = document.createElement("div");
+    box.className = "xl-chart";
+    box.style.left = `${at ? at.offsetLeft : 400}px`;
+    box.style.top = `${at ? at.offsetTop : 30}px`;
+    box.innerHTML = `<b>${esc(t("chart.title"))}</b>${lineSvg(window.monitorSeries, XL_COLORS, 640, 260, '<line class="xh" y1="8" y2="236" visibility="hidden"/>')}
+      <ul>${window.monitorSeries.names.map((n, i) => `<li><i style="background:${XL_COLORS[i]}"></i>${esc(n)}</li>`).join("")}</ul><div class="xl-tip" hidden></div>`;
+    gridEl.append(box);
+    // like Excel jumping to a selection: bring the chart into view, sized to fit next to the row numbers
+    box.style.width = `${Math.min(600, gridEl.clientWidth - 64)}px`;
+    gridEl.scrollTo({ left: Math.max(0, box.offsetLeft - 48), top: 0, behavior: flip ? "smooth" : "auto" });
+  }
 }
+// Excel's own default series colours, so the chart sheet looks like the file does in Excel
+const XL_COLORS = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5"];
+let sheetSeen = false;
+
+/* hovering the chart object: a crosshair and every series' price that day */
+$("[data-grid]").addEventListener("pointermove", e => {
+  const svg = e.target.closest(".xl-chart svg");
+  const box = e.target.closest(".xl-chart");
+  if (!box) return;
+  const tip = $(".xl-tip", box), line = $(".xh", box);
+  const hide = () => { tip.hidden = true; line.setAttribute("visibility", "hidden"); };
+  if (!svg) return hide();
+  const ms = window.monitorSeries, r = svg.getBoundingClientRect(), W = 640;
+  const px = ((e.clientX - r.left) / r.width) * W;
+  const i = Math.round(((px - CH.L) / (W - CH.L - CH.R)) * (ms.dates.length - 1));
+  if (i < 0 || i >= ms.dates.length) return hide();
+  const lx = CH.L + (i / (ms.dates.length - 1)) * (W - CH.L - CH.R);
+  line.setAttribute("x1", lx); line.setAttribute("x2", lx); line.setAttribute("visibility", "visible");
+  const d = ms.dates[i];
+  tip.innerHTML = `<b>${d.toISOString().slice(0, 10)}</b>` + ms.names.map((n, k) => ms.series[k][i] === null ? "" :
+    `<span><i style="background:${XL_COLORS[k]}"></i>${esc(n.length > 24 ? n.slice(0, 23) + "…" : n)}<em>${ms.cur}${ms.series[k][i].toFixed(2)}</em></span>`).join("");
+  tip.hidden = false;
+  const br = box.getBoundingClientRect();
+  tip.style.left = `${Math.min(e.clientX - br.left + 14, br.width - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${e.clientY - br.top + 14}px`;
+});
+$("[data-grid]").addEventListener("pointerleave", () => { $$(".xl-tip").forEach(el => (el.hidden = true)); $$(".xl-chart .xh").forEach(el => el.setAttribute("visibility", "hidden")); });
+
+/* the sheet plays itself once it is on screen: every few seconds the next tab, with an interesting cell selected.
+   Any click, key, wheel or touch inside it hands control to the visitor for good. */
+const TOUR_MS = 5000;
+let tour = 0, tourOn = false, sheetVisible = false;
+function pick() {
+  const ws = wb.worksheets[active];
+  let addr = null;
+  if (active === 0) addr = "B7";
+  if (active === 1) { // the biggest price move today
+    let best = 0;
+    for (let r = 2; r <= Math.min(ws.rowCount, 60); r++) { const v = ws.getRow(r).getCell(6).value; if (typeof v === "number" && Math.abs(v) > best) { best = Math.abs(v); addr = `F${r}`; } }
+  }
+  if (active === 2) addr = "D2";
+  const td = addr && $(`[data-addr="${addr}"]`);
+  if (!td) return;
+  td.classList.add("sel");
+  $("[data-fx]").textContent = `${addr}  ${td.title}`;
+  const g = $("[data-grid]");
+  g.scrollTo({ top: Math.max(0, td.offsetTop - g.clientHeight / 2), behavior: "smooth" });
+}
+function tourStep() {
+  if (!wb) return;
+  active = (active + 1) % wb.worksheets.length;
+  renderSheet(true);
+  pick();
+}
+function tourPlay(on) {
+  clearInterval(tour);
+  $("[data-tabs]").classList.toggle("auto", on);
+  if (on) tour = setInterval(tourStep, TOUR_MS);
+}
+const sheetEl = $(".sheet");
+new IntersectionObserver(([e]) => {
+  if (e.isIntersecting && !sheetSeen) { sheetSeen = true; if (wb) { renderSheet(true); pick(); } tourOn = true; }
+  sheetVisible = e.isIntersecting;
+  if (tourOn) tourPlay(sheetVisible);
+}, { threshold: .45 }).observe(sheetEl);
+// a pointer resting on the sheet pauses the tour, so nothing changes under the reader's eyes
+sheetEl.addEventListener("pointerenter", e => { if (tourOn && e.pointerType === "mouse") tourPlay(false); });
+sheetEl.addEventListener("pointerleave", e => { if (tourOn && e.pointerType === "mouse") tourPlay(sheetVisible); });
+["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => sheetEl.addEventListener(ev, () => { if (tourOn) { tourOn = false; tourPlay(false); } }, { passive: true }));
 
 async function load() {
   const seq = ++loadSeq, file = `examples/report-${lang}.xlsx`;
@@ -299,11 +393,11 @@ $("[data-grid]").addEventListener("click", e => {
   $$("td.sel").forEach(x => x.classList.remove("sel")); td.classList.add("sel");
   $("[data-fx]").textContent = `${td.dataset.addr}  ${td.title}`;
 });
-$("[data-tabs]").addEventListener("click", e => { const b = e.target.closest("[data-sheet]"); if (b) { active = +b.dataset.sheet; renderSheet(); } });
+$("[data-tabs]").addEventListener("click", e => { const b = e.target.closest("[data-sheet]"); if (b) { active = +b.dataset.sheet; renderSheet(true); } });
 $("[data-tabs]").addEventListener("keydown", e => {
   if (!["ArrowLeft", "ArrowRight"].includes(e.key) || !wb) return;
   const n = wb.worksheets.length; active = (active + (e.key === "ArrowRight" ? 1 : n - 1)) % n;
-  renderSheet(); $(`[data-sheet="${active}"]`).focus();
+  renderSheet(true); $(`[data-sheet="${active}"]`).focus();
 });
 
 function applyLang(code) {

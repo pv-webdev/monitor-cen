@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor cen: ceny konkurencji w Excelu codziennie</title>
 <meta name="description" content="Skrypt w Pythonie sprawdza ceny w sklepach, zapisuje historię i przygotowuje raport w Excelu.">
+<!-- link previews (Messenger, WhatsApp, LinkedIn, Useme): crawlers need absolute URLs -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pv-webdev.github.io/monitor-cen/">
+<meta property="og:title" content="Monitor cen: ceny konkurencji w Excelu codziennie">
+<meta property="og:description" content="Skrypt w Pythonie sprawdza ceny w sklepach, zapisuje historię i przygotowuje raport w Excelu.">
+<meta property="og:image" content="https://pv-webdev.github.io/monitor-cen/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pl_PL">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#080726">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%237aa2ff%22/%3E%3Cpath d=%22M6 10l7 7 5-4 8 9%22 fill=%22none%22 stroke=%22%230a0c11%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://images.unsplash.com">
@@ -139,6 +149,30 @@ table.xls td.pos { color: #b42318; font-weight: 600; } table.xls td.neg { color:
 table.xls td.warn { color: #b42318; font-style: italic; }
 table.xls tr.low td { background: #fff4d6; }
 table.xls td.sel { outline: 2px solid #1d4ed8; outline-offset: -2px; }
+/* living sheet: rows fill in, tabs turn like pages, the chart sheet carries its chart object */
+.grid-wrap { position: relative; transform-origin: 0 50%; }
+.grid-wrap.flip { animation: sheet-flip .6s cubic-bezier(.16, 1, .3, 1); }
+@keyframes sheet-flip { from { opacity: 0; transform: perspective(1400px) rotateY(-16deg) translateX(40px); } }
+table.xls.play tbody tr { animation: row-in .5s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--r) * 24ms); }
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
+.tabs.auto button[aria-selected="true"] { position: relative; }
+.tabs.auto button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #1d4ed8; transform-origin: 0 50%; animation: tour-bar 5s linear; }
+@keyframes tour-bar { from { transform: scaleX(0); } }
+.xl-chart { position: absolute; z-index: 2; width: 600px; padding: 10px 14px 8px; background: #fff; border: 1px solid #c8ccd4; box-shadow: 0 10px 30px -12px rgb(15 20 32 / .35); color: #0f1420; animation: row-in .6s .3s cubic-bezier(.16, 1, .3, 1) both; }
+.xl-chart > b { display: block; text-align: center; font: 600 13px var(--sans); color: #404654; margin-bottom: 4px; }
+.xl-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.xl-chart .gl { stroke: #e1e4ea; }
+.xl-chart .axis { fill: #586070; font: 10px var(--mono); }
+.xl-chart path { fill: none; stroke-width: 2; stroke-dasharray: 2000; animation: xl-draw 1.6s .5s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes xl-draw { from { stroke-dashoffset: 2000; } to { stroke-dashoffset: 0; } }
+.xl-chart .xh { stroke: #0f1420; stroke-dasharray: 3 3; }
+.xl-chart ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font: 11.5px var(--sans); color: #404654; }
+.xl-chart li { display: flex; align-items: center; gap: 6px; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xl-chart li i, .xl-tip i { flex: none; width: 10px; height: 3px; }
+.xl-tip { position: absolute; z-index: 3; display: grid; gap: 3px; min-width: 230px; padding: 10px 12px; background: #0f1420; color: #f5f8ff; border-radius: 8px; font: 12px var(--sans); pointer-events: none; box-shadow: 0 12px 30px -10px rgb(0 0 0 / .6); }
+.xl-tip b { font: 600 12px var(--mono); margin-bottom: 2px; }
+.xl-tip span { display: flex; align-items: center; gap: 8px; }
+.xl-tip em { margin-left: auto; padding-left: 12px; font: 600 12px var(--mono); font-style: normal; }
 .tabs { display: flex; gap: 2px; padding: 0 10px; border-top: 1px solid #e1e5ec; background: #eff1f5; overflow-x: auto; }
 .tabs button { padding: 10px 16px; border: 0; border-top: 2px solid transparent; background: transparent; color: #586070; font: 500 13px var(--sans); cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected="true"] { border-top-color: #1d4ed8; color: #0f1420; background: #fcfcfd; }

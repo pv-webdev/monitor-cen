@@ -22,7 +22,8 @@ function start(host) {
   }
   document.body.append(canvas);
   host.closest(".glass").classList.add("is-3d");
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const perf3d = window.perf3d;
+  renderer.setPixelRatio(perf3d.dpr());
   scene = new THREE.Scene();
   const FOV = 34, CAM_Z = 14;
   camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
@@ -48,6 +49,7 @@ function start(host) {
   pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   pg.setAttribute("color", new THREE.BufferAttribute(col, 3));
   pg.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+  pg.setDrawRange(0, perf3d.count(N)); // light mode draws a share of the points
   const pu = { uTime: { value: 0 }, uTotal: { value: 1 }, uPixel: { value: renderer.getPixelRatio() } };
   scene.add(new THREE.Points(pg, new THREE.ShaderMaterial({
     uniforms: pu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
@@ -65,6 +67,7 @@ function start(host) {
   };
   addEventListener("resize", resize);
   resize();
+  perf3d.onLite(() => { renderer.setPixelRatio(1); pu.uPixel.value = 1; pg.setDrawRange(0, perf3d.count(N)); resize(); });
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pointer = new THREE.Vector2();
