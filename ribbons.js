@@ -90,14 +90,13 @@ function build() {
 function animate(host) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pointer = new THREE.Vector2();
-  if (!reduce) addEventListener("pointermove", e => pointer.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5), { passive: true });
+  addEventListener("pointermove", e => pointer.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5), { passive: true });
   const frame = now => {
     const t = now / 1000;
-    const a = (reduce ? 0.55 : 0.55 + Math.sin(t * 0.18) * 0.32) + pointer.x * 0.45; // slow orbit around the lanes
+    const a = 0.55 + Math.sin(t * (reduce ? 0.1 : 0.18)) * 0.32 + pointer.x * 0.45; // slow orbit; slower, not frozen, with reduced motion
     camera.position.set(Math.sin(a) * 11.4, 4.8 - pointer.y * 1.5, Math.cos(a) * 11.4);
     camera.lookAt(0, 1.6, 0);
     renderer.render(scene, camera);
   };
-  if (reduce) { frame(0); addEventListener("monitor:series", () => requestAnimationFrame(frame)); return; }
   new IntersectionObserver(([e]) => renderer.setAnimationLoop(e.isIntersecting ? frame : null)).observe(host);
 }

@@ -1,6 +1,6 @@
 "use strict";
 const REPO_URL = "https://github.com/pv-webdev/monitor-cen";
-const PORTFOLIO_URL = "https://github.com/pv-webdev";
+const PORTFOLIO_URL = "../"; // the hub sits one level up, on GitHub Pages and with serve.py
 
 const I18N = {
   pl: {

@@ -168,7 +168,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   @keyframes draw { from { stroke-dashoffset: 2000; } to { stroke-dashoffset: 0; } }
   @keyframes up { from { opacity: 0; transform: translateY(18px); } }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } .ticker-track { animation: marquee 160s linear infinite !important; } [data-tilt] { transition: transform .5s var(--ease) !important; } }
 @media (max-width: 1000px) {
   .hero .wrap, .how { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .hero .wrap { min-height: 0; padding-block: 56px 64px; }
