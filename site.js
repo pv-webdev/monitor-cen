@@ -21,6 +21,19 @@ const I18N = {
     "offer.title": "Chcesz śledzić ceny swojej konkurencji?",
     "offer.p": "Dostosuję skrypt do wybranych sklepów, hurtowni albo ofert na Allegro i ustawię codzienny raport.",
     "offer.cta": "Zobacz portfolio", footer: "Projekt portfolio. Dane demo pochodzą z books.toscrape.com.",
+    "hero.eyebrow": "Codziennie o 07:00",
+    "nav.morning": "Poranek",
+    "ticker.label": "Największe zmiany cen z raportu",
+    "mo.title": "Jeden poranek z monitorem",
+    "mo.sub": "Komputer albo serwer uruchamia skrypt sam. Ty tylko otwierasz gotowy plik.",
+    "mo.1.t": "Start według harmonogramu",
+    "mo.1.p": "Skrypt sprawdza robots.txt i zaczyna od pierwszej kategorii.",
+    "mo.2.t": "107 cen zebranych",
+    "mo.2.p": "9 stron z przerwą między zapytaniami, bez obciążania sklepu.",
+    "mo.3.t": "Historia i raport gotowe",
+    "mo.3.p": "Ceny trafiają do bazy, a raport Excel do folderu.",
+    "mo.4.t": "Kawa i decyzje",
+    "mo.4.p": "Widzisz, kto obniżył ceny, i reagujesz, zanim zrobią to klienci.",
     loading: "Wczytuję raport…", error: "Nie udało się wczytać raportu.",
   },
   en: {
@@ -41,6 +54,19 @@ const I18N = {
     "offer.title": "Want to track your competitors' prices?",
     "offer.p": "I'll adapt the script to the shops, wholesalers or Allegro listings you pick and set up a daily report.",
     "offer.cta": "See my portfolio", footer: "Portfolio project. Demo data comes from books.toscrape.com.",
+    "hero.eyebrow": "Every day at 07:00",
+    "nav.morning": "Morning",
+    "ticker.label": "Biggest price moves from the report",
+    "mo.title": "One morning with the monitor",
+    "mo.sub": "A computer or server starts the script on its own. You just open the finished file.",
+    "mo.1.t": "Scheduled start",
+    "mo.1.p": "The script checks robots.txt and begins with the first category.",
+    "mo.2.t": "107 prices collected",
+    "mo.2.p": "9 pages with a pause between requests, so the shop isn't overloaded.",
+    "mo.3.t": "History and report ready",
+    "mo.3.p": "Prices go into the database and the Excel report into a folder.",
+    "mo.4.t": "Coffee and decisions",
+    "mo.4.p": "You see who cut prices and react before your customers notice.",
     loading: "Loading the report…", error: "Couldn't load the report.",
   },
   uk: {
@@ -61,6 +87,19 @@ const I18N = {
     "offer.title": "Хочете стежити за цінами конкурентів?",
     "offer.p": "Налаштую скрипт під обрані магазини, гуртівні чи пропозиції на Allegro і запущу щоденний звіт.",
     "offer.cta": "Переглянути портфоліо", footer: "Проєкт для портфоліо. Демо-дані з books.toscrape.com.",
+    "hero.eyebrow": "Щодня о 07:00",
+    "nav.morning": "Ранок",
+    "ticker.label": "Найбільші зміни цін зі звіту",
+    "mo.title": "Один ранок із моніторингом",
+    "mo.sub": "Комп'ютер чи сервер запускає скрипт сам. Ви лише відкриваєте готовий файл.",
+    "mo.1.t": "Старт за розкладом",
+    "mo.1.p": "Скрипт перевіряє robots.txt і починає з першої категорії.",
+    "mo.2.t": "107 цін зібрано",
+    "mo.2.p": "9 сторінок із паузою між запитами, без навантаження на магазин.",
+    "mo.3.t": "Історія та звіт готові",
+    "mo.3.p": "Ціни потрапляють у базу, а звіт Excel у папку.",
+    "mo.4.t": "Кава й рішення",
+    "mo.4.p": "Ви бачите, хто знизив ціни, і реагуєте раніше за клієнтів.",
     loading: "Завантажую звіт…", error: "Не вдалося завантажити звіт.",
   },
   ru: {
@@ -81,6 +120,19 @@ const I18N = {
     "offer.title": "Хотите следить за ценами конкурентов?",
     "offer.p": "Настрою скрипт под выбранные магазины, оптовиков или предложения на Allegro и запущу ежедневный отчёт.",
     "offer.cta": "Посмотреть портфолио", footer: "Проект для портфолио. Демо-данные с books.toscrape.com.",
+    "hero.eyebrow": "Каждый день в 07:00",
+    "nav.morning": "Утро",
+    "ticker.label": "Самые большие изменения цен из отчёта",
+    "mo.title": "Одно утро с мониторингом",
+    "mo.sub": "Компьютер или сервер запускает скрипт сам. Вы только открываете готовый файл.",
+    "mo.1.t": "Старт по расписанию",
+    "mo.1.p": "Скрипт проверяет robots.txt и начинает с первой категории.",
+    "mo.2.t": "107 цен собрано",
+    "mo.2.p": "9 страниц с паузой между запросами, без нагрузки на магазин.",
+    "mo.3.t": "История и отчёт готовы",
+    "mo.3.p": "Цены попадают в базу, а отчёт Excel в папку.",
+    "mo.4.t": "Кофе и решения",
+    "mo.4.p": "Вы видите, кто снизил цены, и реагируете раньше клиентов.",
     loading: "Загружаю отчёт…", error: "Не удалось загрузить отчёт.",
   },
 };
@@ -137,7 +189,7 @@ function renderChart() {
   const x = i => L + (i / Math.max(1, dates.length - 1)) * (W - L - 6);
   const y = v => T + (1 - (v - (lo - padY)) / (hi - lo + 2 * padY)) * (H - T - B);
   // categorical palette for 5 series: brand blue first, then hues that stay apart in light and dark mode
-  const colors = ["var(--accent)", "#0d9488", "#d97706", "#c026d3", "var(--muted)"];
+  const colors = ["var(--accent)", "#2dd4bf", "#f5b454", "#e879f9", "#98a2b6"];
   let grid = "";
   for (let k = 0; k <= 4; k++) {
     const v = lo - padY + ((hi - lo + 2 * padY) * k) / 4;
@@ -163,7 +215,33 @@ function renderKpis() {
     const a = row.getCell(1).value, b = row.getCell(2).value;
     if (out.length < 4 && typeof a === "string" && typeof b === "number" && Number.isInteger(b)) out.push([a, b]);
   });
-  $("[data-kpis]").innerHTML = out.map(([label, v], i) => `<div class="card kpi${i ? "" : " main"}"><span>${esc(label)}</span><strong>${v}</strong></div>`).join("");
+  $("[data-kpis]").innerHTML = out.map(([label, v]) => `<div class="kpi"><strong data-count="${v}">${v}</strong><span>${esc(label)}</span></div>`).join("");
+  countUp();
+}
+
+/* counters run from 0 to the value once they scroll into view */
+function countUp() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    const el = e.target, end = +el.dataset.count, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 1200); el.textContent = Math.round(end * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = "0"; requestAnimationFrame(step);
+  }), { threshold: .6 });
+  $$("[data-count]").forEach(el => io.observe(el));
+}
+
+/* ticker: the biggest real price moves from the "prices today" sheet */
+function renderTicker() {
+  const ws = wb.worksheets[1], moves = [];
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r), pct = row.getCell(6).value, title = row.getCell(1).value;
+    if (typeof pct === "number" && pct !== 0) moves.push({ title: title?.text ?? title, price: show(row.getCell(3)).text, pct });
+  }
+  moves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  const html = moves.slice(0, 16).map(m => `<span class="tick"><b>${esc(m.title)}</b><span class="price">${esc(m.price)}</span><span class="${m.pct < 0 ? "down" : "up"}">${m.pct < 0 ? "▼" : "▲"} ${Math.abs(m.pct * 100).toFixed(1)}%</span></span>`).join("");
+  $("[data-ticker]").innerHTML = html + html; // two copies make the loop seamless
 }
 
 function renderSheet() {
@@ -205,7 +283,8 @@ async function load() {
     await book.xlsx.load(await zip.generateAsync({ type: "arraybuffer" }));
     if (seq !== loadSeq) return; // a newer language was picked meanwhile
     wb = book;
-    renderChart(); renderKpis(); renderSheet();
+    $("[data-sheet-name]").textContent = file.split("/").pop();
+    renderChart(); renderKpis(); renderTicker(); renderSheet();
   } catch (e) {
     console.error(e);
     $("[data-grid]").innerHTML = `<p class="muted" style="padding:20px">${t("error")}</p>`;
@@ -232,9 +311,12 @@ function applyLang(code) {
   $("#lang").value = code;
   $$("[data-i18n]").forEach(el => (el.textContent = t(el.dataset.i18n)));
   $$("[data-i18n-html]").forEach(el => (el.innerHTML = t(el.dataset.i18nHtml)));
+  $$("[data-i18n-attr]").forEach(el => el.dataset.i18nAttr.split(",").forEach(p => { const [a, k] = p.split(":"); el.setAttribute(a, t(k)); }));
   load();
 }
 $("#lang").addEventListener("change", e => applyLang(e.target.value));
 $$("[data-repo]").forEach(a => (a.href = REPO_URL));
 $("[data-portfolio]").href = PORTFOLIO_URL;
+const revealer = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); revealer.unobserve(e.target); } }), { threshold: .12 });
+$$(".reveal").forEach(el => revealer.observe(el));
 applyLang(lang);
