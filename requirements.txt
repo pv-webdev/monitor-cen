@@ -1,4 +1,4 @@
-requests>=2.31
+requests>=2.33.0  # 2.31-2.32 have known CVEs (netrc leak, verify=False reuse, temp file)
 beautifulsoup4>=4.12
 openpyxl>=3.1
 pytest>=8

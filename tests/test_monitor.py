@@ -38,6 +38,29 @@ def test_parse_category_page_and_pagination():
     assert not {i["sku"] for i in items} & {i["sku"] for i in items2}
 
 
+HOSTILE = """<div class="page-header"><h1>=1+1</h1></div>
+<article class="product_pod"><h3><a href="evil-book_9/index.html" title='=HYPERLINK("http://evil.test","click")'>x</a></h3><p class="price_color">£10.00</p></article>
+<article class="product_pod"><h3><a href="file:///C:/Windows/win.ini" title="file link">x</a></h3><p class="price_color">£11.00</p></article>
+<article class="product_pod"><h3><a href="https://evil.test/catalogue/a_1/index.html" title="other host">x</a></h3><p class="price_color">£12.00</p></article>
+<ul class="pager"><li class="next"><a href="https://evil.test/next.html">next</a></li></ul>"""
+
+
+def test_hostile_page_cannot_inject(tmp_path):
+    """A competitor's page is untrusted: no off-site/file links, no next page on another host, no formulas in Excel."""
+    items, nxt, cat = m.parse_category(HOSTILE, PAGE1)
+    assert nxt is None
+    assert [i["title"] for i in items] == ['=HYPERLINK("http://evil.test","click")']
+    assert items[0]["url"].startswith("https://books.toscrape.com/")
+    db = m.connect(tmp_path / "p.db")
+    m.save_snapshot(db, "2026-12-15", items)
+    m.seed_demo_history(db, "2026-12-15", days=3)
+    out = m.build_report(m.analyse(db, 30), tmp_path / "r.xlsx", "pl")
+    wb = openpyxl.load_workbook(out)
+    cells = [c for ws in wb for row in ws.iter_rows() for c in row]
+    assert not [c.coordinate for c in cells if c.data_type == "f"]
+    assert any(c.value == items[0]["title"] for c in cells)
+
+
 class FakeResponse:
     def __init__(self, text, status=200, ctype="text/html"):
         self.text, self.status_code, self.headers, self.encoding = text, status, {"content-type": ctype}, None

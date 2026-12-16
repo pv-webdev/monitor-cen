@@ -62,6 +62,12 @@ def parse_price(text: str) -> tuple[float | None, str]:
     return parse_number(t), cur
 
 
+def same_site(url: str, page_url: str) -> bool:
+    """Scraped pages are untrusted: only follow/keep http(s) links on the page's own host."""
+    u, p = urlparse(url), urlparse(page_url)
+    return u.scheme in ("http", "https") and u.netloc == p.netloc
+
+
 def parse_category(html: str, page_url: str) -> tuple[list[dict], str | None, str]:
     soup = BeautifulSoup(html, "html.parser")
     header = soup.select_one(".page-header h1")
@@ -72,6 +78,8 @@ def parse_category(html: str, page_url: str) -> tuple[list[dict], str | None, st
         if not link:
             continue
         url = urljoin(page_url, link["href"])
+        if not same_site(url, page_url):
+            continue
         price, currency = parse_price(pod.select_one(".price_color").get_text() if pod.select_one(".price_color") else "")
         if price is None:
             continue
@@ -89,7 +97,8 @@ def parse_category(html: str, page_url: str) -> tuple[list[dict], str | None, st
             "url": url,
         })
     nxt = soup.select_one("li.next a")
-    return products, (urljoin(page_url, nxt["href"]) if nxt else None), category
+    nxt_url = urljoin(page_url, nxt["href"]) if nxt else None
+    return products, (nxt_url if nxt_url and same_site(nxt_url, page_url) else None), category
 
 # ---------------------------------------------------------------- fetching
 
@@ -394,6 +403,13 @@ def build_report(data: dict, out: str | Path, lang: str = "pl") -> Path:
     r = movers_table(r + 1, t["drops"], sorted([p for p in changed if p["change_pct"] < 0], key=lambda p: p["change_pct"])[:10])
     movers_table(r, t["rises"], sorted([p for p in changed if p["change_pct"] > 0], key=lambda p: -p["change_pct"])[:10])
 
+    # The report writes no formulas itself; openpyxl turns any string starting with "=" into one,
+    # so a scraped title like =HYPERLINK(...) must stay text.
+    for sheet in wb:
+        for row in sheet.iter_rows():
+            for c in row:
+                if c.data_type == "f":
+                    c.data_type = "s"
     out = Path(out)
     wb.save(out)
     return out
