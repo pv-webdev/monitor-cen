@@ -34,6 +34,7 @@ const I18N = {
     "mo.3.p": "Ceny trafiają do bazy, a raport Excel do folderu.",
     "mo.4.t": "Kawa i decyzje",
     "mo.4.p": "Widzisz, kto obniżył ceny, i reagujesz, zanim zrobią to klienci.",
+    "ml.live": "Odtworzenie poranka", "ml.replay": "Jeszcze raz", "ml.start": "start · robots.txt OK · harmonogram 07:00", "ml.page": "strona {i}/{n} ▸ {c} cen", "ml.done": "zebrano {n} cen, bez błędów", "ml.hist": "historia +{n} wierszy · {file} gotowy", "ml.coffee": "{a} taniej · {b} drożej · {c} najtaniej od 30 dni",
     loading: "Wczytuję raport…", error: "Nie udało się wczytać raportu.",
   },
   en: {
@@ -67,6 +68,7 @@ const I18N = {
     "mo.3.p": "Prices go into the database and the Excel report into a folder.",
     "mo.4.t": "Coffee and decisions",
     "mo.4.p": "You see who cut prices and react before your customers notice.",
+    "ml.live": "Morning replay", "ml.replay": "Play again", "ml.start": "start · robots.txt OK · schedule 07:00", "ml.page": "page {i}/{n} ▸ {c} prices", "ml.done": "{n} prices collected, no errors", "ml.hist": "history +{n} rows · {file} ready", "ml.coffee": "{a} cheaper · {b} pricier · {c} lowest in 30 days",
     loading: "Loading the report…", error: "Couldn't load the report.",
   },
   uk: {
@@ -100,6 +102,7 @@ const I18N = {
     "mo.3.p": "Ціни потрапляють у базу, а звіт Excel у папку.",
     "mo.4.t": "Кава й рішення",
     "mo.4.p": "Ви бачите, хто знизив ціни, і реагуєте раніше за клієнтів.",
+    "ml.live": "Повтор ранку", "ml.replay": "Ще раз", "ml.start": "старт · robots.txt OK · розклад 07:00", "ml.page": "сторінка {i}/{n} ▸ {c} цін", "ml.done": "зібрано {n} цін, без помилок", "ml.hist": "історія +{n} рядків · {file} готовий", "ml.coffee": "{a} дешевше · {b} дорожче · {c} найдешевше за 30 днів",
     loading: "Завантажую звіт…", error: "Не вдалося завантажити звіт.",
   },
   ru: {
@@ -133,6 +136,7 @@ const I18N = {
     "mo.3.p": "Цены попадают в базу, а отчёт Excel в папку.",
     "mo.4.t": "Кофе и решения",
     "mo.4.p": "Вы видите, кто снизил цены, и реагируете раньше клиентов.",
+    "ml.live": "Повтор утра", "ml.replay": "Ещё раз", "ml.start": "старт · robots.txt OK · расписание 07:00", "ml.page": "страница {i}/{n} ▸ {c} цен", "ml.done": "собрано {n} цен, без ошибок", "ml.hist": "история +{n} строк · {file} готов", "ml.coffee": "{a} дешевле · {b} дороже · {c} дешевле всего за 30 дней",
     loading: "Загружаю отчёт…", error: "Не удалось загрузить отчёт.",
   },
 };
@@ -383,7 +387,7 @@ async function load() {
     if (seq !== loadSeq) return; // a newer language was picked meanwhile
     wb = book;
     $("[data-sheet-name]").textContent = file.split("/").pop();
-    renderChart(); renderKpis(); renderTicker(); renderSheet();
+    renderChart(); renderKpis(); renderTicker(); renderSheet(); prepMorning();
   } catch (e) {
     console.error(e);
     if (seq !== loadSeq) return;
@@ -402,6 +406,68 @@ $("[data-tabs]").addEventListener("keydown", e => {
   const n = wb.worksheets.length; active = (active + (e.key === "ArrowRight" ? 1 : n - 1)) % n;
   renderSheet(true); $(`[data-sheet="${active}"]`).focus();
 });
+
+/* the morning, played back from the real report: the clock runs 07:00 → 07:30 while the log fills and the steps light up */
+const tv = (k, v) => t(k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+let morning = null, morningRaf = 0, morningPlayed = false;
+function prepMorning() {
+  const kpi = $$("[data-kpis] [data-count]").map(el => +el.dataset.count);
+  const [n = 107, cheaper = 0, pricier = 0, low = 0] = kpi;
+  const prices = [];
+  const ws = wb.worksheets[1];
+  for (let r = 2; r <= ws.rowCount && prices.length < 40; r++) { const s = show(ws.getRow(r).getCell(3)).text; if (s) prices.push(s); }
+  const PAGES = 9, ev = [];
+  const fmt = s => `07:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  ev.push({ at: 0.4, s: 0, html: esc(t("ml.start")), step: 0 });
+  for (let i = 1, left = n; i <= PAGES; i++) {
+    const c = i === PAGES ? left : Math.round(n / PAGES); left -= c;
+    const sample = prices.slice((i - 1) * 3, (i - 1) * 3 + 3).map(p => `<span class="px">${esc(p)}</span>`).join(" ");
+    ev.push({ at: 0.6 + i * 0.42, s: Math.round((i / PAGES) * 14), html: `${esc(tv("ml.page", { i, n: PAGES, c }))}  ${sample}` });
+  }
+  ev.push({ at: 4.9, s: 15, html: `<span class="ok">✓</span> ${esc(tv("ml.done", { n }))}`, step: 1 });
+  ev.push({ at: 5.5, s: 16, html: `<span class="ok">✓</span> ${esc(tv("ml.hist", { n, file: `report-${lang}.xlsx` }))}`, step: 2 });
+  ev.push({ at: 8.9, s: 1800, html: `☕ ${esc(tv("ml.coffee", { a: cheaper, b: pricier, c: low }))}`, step: 3 });
+  // clock keyframes: real seconds -> script seconds; it races through the quiet half hour
+  const keys = [[0, 0], [0.4, 0], [4.9, 15], [5.5, 16], [5.7, 16], [8.7, 1800], [99, 1800]];
+  morning = { ev, keys, fmt };
+  if (morningPlayed) paintMorning(99); // a language switch: show the finished morning in the new language
+}
+function paintMorning(el) {
+  const { ev, keys, fmt } = morning;
+  let s = 0;
+  for (let i = 1; i < keys.length; i++) if (el <= keys[i][0]) { const [a, sa] = keys[i - 1], [b, sb] = keys[i]; s = Math.round(sa + (sb - sa) * Math.min(1, (el - a) / (b - a || 1))); break; }
+  $("[data-mclock]").textContent = fmt(Math.min(s, 1800));
+  const shown = ev.filter(e => e.at <= el);
+  const log = $("[data-mlog]");
+  if (log.children.length !== shown.length) log.innerHTML = shown.map(e => `<li><time>${fmt(e.s)}</time><span>${e.html}</span></li>`).join("");
+  const steps = $$(".timeline li"), lit = Math.max(-1, ...shown.map(e => e.step ?? -1));
+  steps.forEach((li, i) => li.classList.toggle("on", i <= lit));
+  const ol = $(".timeline");
+  ol.style.setProperty("--p", lit < 0 ? "0px" : `${steps[lit].offsetLeft + 9}px`);
+}
+function playMorning() {
+  if (!morning) return;
+  cancelAnimationFrame(morningRaf);
+  morningPlayed = true;
+  $(".timeline").classList.add("live");
+  $("[data-morning]").classList.add("playing");
+  $("[data-mlog]").innerHTML = "";
+  const t0 = performance.now();
+  const step = now => {
+    const el = (now - t0) / 1000;
+    paintMorning(el);
+    if (el < 9.2) morningRaf = requestAnimationFrame(step);
+    else $("[data-morning]").classList.remove("playing");
+  };
+  morningRaf = requestAnimationFrame(step);
+}
+$("[data-mreplay]").addEventListener("click", playMorning);
+new IntersectionObserver(([e], io) => {
+  if (!e.isIntersecting) return;
+  const go = () => (morning ? playMorning() : setTimeout(go, 300)); // the report may still be loading
+  go();
+  io.disconnect();
+}, { threshold: .4 }).observe($("[data-morning]"));
 
 function applyLang(code) {
   lang = code;
