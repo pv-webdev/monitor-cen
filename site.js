@@ -439,11 +439,12 @@ function paintMorning(el) {
   $("[data-mclock]").textContent = fmt(Math.min(s, 1800));
   const shown = ev.filter(e => e.at <= el);
   const log = $("[data-mlog]");
-  if (log.children.length !== shown.length) log.innerHTML = shown.map(e => `<li><time>${fmt(e.s)}</time><span>${e.html}</span></li>`).join("");
+  if (log.children.length > shown.length || log.dataset.lang !== lang) { log.innerHTML = ""; log.dataset.lang = lang; }
+  if (log.children.length < shown.length) log.insertAdjacentHTML("beforeend", shown.slice(log.children.length).map(e => `<li><time>${fmt(e.s)}</time><span>${e.html}</span></li>`).join(""));
   const steps = $$(".timeline li"), lit = Math.max(-1, ...shown.map(e => e.step ?? -1));
   steps.forEach((li, i) => li.classList.toggle("on", i <= lit));
   const ol = $(".timeline");
-  ol.style.setProperty("--p", lit < 0 ? "0px" : `${steps[lit].offsetLeft + 9}px`);
+  ol.style.setProperty("--p", lit < 0 ? "0%" : `${((steps[lit].offsetLeft + 9) / ol.clientWidth) * 100}%`); // % of the row, so a resize keeps it on the dot
 }
 function playMorning() {
   if (!morning) return;
@@ -464,7 +465,8 @@ function playMorning() {
 $("[data-mreplay]").addEventListener("click", playMorning);
 new IntersectionObserver(([e], io) => {
   if (!e.isIntersecting) return;
-  const go = () => (morning ? playMorning() : setTimeout(go, 300)); // the report may still be loading
+  let tries = 0;
+  const go = () => (morning ? playMorning() : ++tries < 40 && setTimeout(go, 300)); // the report may still be loading (gives up after 12 s)
   go();
   io.disconnect();
 }, { threshold: .4 }).observe($("[data-morning]"));

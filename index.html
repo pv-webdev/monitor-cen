@@ -117,8 +117,9 @@ img { display: block; max-width: 100%; height: auto; }
 .kpi span { display: block; margin-top: 12px; color: var(--muted); font-size: 15px; }
 
 /* the morning, played back: a clock, the script's log, the timeline lighting up step by step */
-.timeline::after { content: ""; position: absolute; left: 0; top: 22px; height: 2px; width: var(--p, 0px); background: var(--accent); box-shadow: 0 0 14px var(--accent); transition: width .9s cubic-bezier(.16, 1, .3, 1); }
+.timeline::after { content: ""; position: absolute; left: 0; top: 22px; height: 2px; width: var(--p, 0%); background: var(--accent); box-shadow: 0 0 14px var(--accent); transition: width .9s cubic-bezier(.16, 1, .3, 1); }
 .timeline.live::before { background: var(--line); }
+@media (max-width: 1000px) { .timeline::after { display: none; } } /* 2x2 grid: no single row to fill */
 .timeline.live li { opacity: .38; transition: opacity .6s; }
 .timeline.live li.on { opacity: 1; }
 .timeline li.on::before { background: var(--accent); box-shadow: 0 0 0 6px rgb(255 181 71 / .18); transition: background-color .4s, box-shadow .4s; }
@@ -311,7 +312,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       <li><time>07:30</time><h3 data-i18n="mo.4.t"></h3><p data-i18n="mo.4.p"></p></li>
     </ol>
     <div class="morning reveal" data-morning>
-      <div class="m-head"><span class="m-dot" aria-hidden="true"></span><span data-i18n="ml.live"></span><output class="m-clock" data-mclock>07:00:00</output>
+      <div class="m-head"><span class="m-dot" aria-hidden="true"></span><span data-i18n="ml.live"></span><span class="m-clock" data-mclock aria-hidden="true">07:00:00</span>
         <button class="m-replay" type="button" data-mreplay><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><span data-i18n="ml.replay"></span></button></div>
       <ol class="m-log" data-mlog aria-live="off"></ol>
     </div>
