@@ -124,7 +124,7 @@ function hover(hp) {
   const i = hit.object.userData.lane, local = geom.inner.worldToLocal(hit.point.clone());
   const j = Math.round(THREE.MathUtils.clamp(local.x / geom.W + 0.5, 0, 1) * (geom.n - 1));
   const v = series[i][j];
-  if (v === null || v === undefined) return;
+  if (v === null || v === undefined) { marker.visible = false; tip.hidden = true; tipKey = ""; return; }
   marker.position.set((j / (geom.n - 1) - 0.5) * geom.W, 0.15 + ((v - geom.lo) / (geom.hi - geom.lo || 1)) * geom.H, (i - (series.length - 1) / 2) * geom.LANE);
   marker.material.color.set(colors[i]);
   marker.visible = true;
@@ -138,8 +138,18 @@ function hover(hp) {
   tip.hidden = false;
 }
 
+// frees GPU memory of a group being thrown away; shared geometries and materials are skipped
+function disposeTree(root, keep = []) {
+  root.traverse(o => {
+    if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); return; } // sprites share one internal geometry
+    if (o.geometry && !keep.includes(o.geometry)) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) if (!keep.includes(m)) { m.map?.dispose(); m.dispose(); }
+  });
+}
+
 function build() {
   const { series, colors } = window.monitorSeries;
+  disposeTree(lanes); // a language switch rebuilds every ribbon
   lanes.clear();
   curtains = [];
   const all = series.flat().filter(v => v !== null);

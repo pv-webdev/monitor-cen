@@ -229,9 +229,11 @@ function renderKpis() {
 }
 
 /* counters run from 0 to the value once they scroll into view */
+let countIO = null;
 function countUp() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const io = new IntersectionObserver(es => es.forEach(e => {
+  countIO?.disconnect();
+  const io = countIO = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     const el = e.target, end = +el.dataset.count, t0 = performance.now();
@@ -250,7 +252,7 @@ function renderTicker() {
   }
   moves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
   const html = moves.slice(0, 16).map(m => `<span class="tick"><b>${esc(m.title)}</b><span class="price">${esc(m.price)}</span><span class="${m.pct < 0 ? "down" : "up"}">${m.pct < 0 ? "▼" : "▲"} ${Math.abs(m.pct * 100).toFixed(1)}%</span></span>`).join("");
-  $("[data-ticker]").innerHTML = html + html; // two copies make the loop seamless
+  $("[data-ticker]").innerHTML = html + `<span aria-hidden="true" style="display:contents">${html}</span>`; // two copies make the loop seamless
 }
 
 function renderSheet(flip) {
@@ -260,7 +262,7 @@ function renderSheet(flip) {
   const maxRow = Math.min(ws.rowCount, 60), maxCol = Math.min(ws.columnCount, 11);
   const letters = Array.from({ length: maxCol }, (_, i) => String.fromCharCode(65 + i));
   const lowCol = active === 1 ? 9 : 0;
-  let html = `<table class="xls"><thead><tr><th></th>${letters.map(l => `<th>${l}</th>`).join("")}</tr></thead><tbody>`;
+  let html = `<table class="xls"><thead><tr><th><span class="sr-only">#</span></th>${letters.map(l => `<th>${l}</th>`).join("")}</tr></thead><tbody>`;
   for (let r = 1; r <= maxRow; r++) {
     const row = ws.getRow(r);
     const low = lowCol && r > 1 && String(row.getCell(lowCol).value || "") !== "";
@@ -363,7 +365,7 @@ new IntersectionObserver(([e]) => {
 // a pointer resting on the sheet pauses the tour, so nothing changes under the reader's eyes
 sheetEl.addEventListener("pointerenter", e => { if (tourOn && e.pointerType === "mouse") tourPlay(false); });
 sheetEl.addEventListener("pointerleave", e => { if (tourOn && e.pointerType === "mouse") tourPlay(sheetVisible); });
-["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => sheetEl.addEventListener(ev, () => { if (tourOn) { tourOn = false; tourPlay(false); } }, { passive: true }));
+["pointerdown", "keydown", "wheel", "touchstart", "focusin"].forEach(ev => sheetEl.addEventListener(ev, () => { if (tourOn) { tourOn = false; tourPlay(false); } }, { passive: true }));
 
 async function load() {
   const seq = ++loadSeq, file = `examples/report-${lang}.xlsx`;
@@ -384,6 +386,7 @@ async function load() {
     renderChart(); renderKpis(); renderTicker(); renderSheet();
   } catch (e) {
     console.error(e);
+    if (seq !== loadSeq) return;
     $("[data-grid]").innerHTML = `<p class="muted" style="padding:20px">${t("error")}</p>`;
   }
 }
