@@ -23,6 +23,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.chart import LineChart, Reference
 from openpyxl.chart.axis import DateAxis
 from openpyxl.formatting.rule import CellIsRule, FormulaRule
@@ -71,7 +72,7 @@ def same_site(url: str, page_url: str) -> bool:
 def parse_category(html: str, page_url: str) -> tuple[list[dict], str | None, str]:
     soup = BeautifulSoup(html, "html.parser")
     header = soup.select_one(".page-header h1")
-    category = header.get_text(strip=True) if header else ""
+    category = ILLEGAL_CHARACTERS_RE.sub("", header.get_text(strip=True)) if header else ""
     products = []
     for pod in soup.select("article.product_pod"):
         link = pod.select_one("h3 a")
@@ -88,7 +89,8 @@ def parse_category(html: str, page_url: str) -> tuple[list[dict], str | None, st
         rating = next((RATING[c] for c in (stars["class"] if stars else []) if c in RATING), None)
         products.append({
             "sku": urlparse(url).path.rstrip("/").split("/")[-2],
-            "title": link.get("title") or link.get_text(strip=True),
+            # control characters from a broken page would make openpyxl refuse the whole report
+            "title": ILLEGAL_CHARACTERS_RE.sub("", link.get("title") or link.get_text(strip=True)),
             "category": category,
             "price": price,
             "currency": currency,
@@ -116,9 +118,12 @@ class Fetcher:
             rp = robotparser.RobotFileParser()
             try:
                 r = self.session.get(root + "/robots.txt", timeout=10)
-                rp.parse(r.text.splitlines() if r.status_code == 200 else [])
+                if r.status_code >= 500:  # RFC 9309: rules that can't be read mean "keep out"; a missing file means "no rules"
+                    rp.disallow_all = True
+                else:
+                    rp.parse(r.text.splitlines() if r.status_code == 200 else [])
             except requests.RequestException:
-                rp.parse([])
+                rp.disallow_all = True
             self._robots[root] = rp
         return self._robots[root].can_fetch(USER_AGENT, url)
 
@@ -135,6 +140,8 @@ class Fetcher:
                 if r.status_code in (429, 500, 502, 503, 504):
                     raise requests.HTTPError(f"HTTP {r.status_code}")
                 r.raise_for_status()
+                if not same_site(r.url, url):  # prices of another shop must not end up under this one
+                    raise PermissionError(f"{url} redirected to another site: {r.url}")
                 if "charset" not in r.headers.get("content-type", "").lower():
                     r.encoding = "utf-8"  # without a charset header requests assumes Latin-1 and breaks "£"
                 return r.text

@@ -61,9 +61,18 @@ def test_hostile_page_cannot_inject(tmp_path):
     assert any(c.value == items[0]["title"] for c in cells)
 
 
+def test_control_characters_do_not_break_the_report(tmp_path):
+    page = HOSTILE.replace('title="file link"', 'title="ok"').replace("=1+1", "Cat\x0begory").replace('=HYPERLINK("http://evil.test","click")', "Bad\x01 title")
+    items, _, cat = m.parse_category(page, PAGE1)
+    assert (items[0]["title"], cat) == ("Bad title", "Category")
+    db = m.connect(tmp_path / "p.db")
+    m.save_snapshot(db, "2026-12-15", items)
+    assert m.build_report(m.analyse(db, 30), tmp_path / "r.xlsx", "pl").exists()
+
+
 class FakeResponse:
-    def __init__(self, text, status=200, ctype="text/html"):
-        self.text, self.status_code, self.headers, self.encoding = text, status, {"content-type": ctype}, None
+    def __init__(self, text, status=200, ctype="text/html", url=PAGE1):
+        self.text, self.status_code, self.headers, self.encoding, self.url = text, status, {"content-type": ctype}, None, url
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -71,13 +80,14 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, pages, robots=""):
+    def __init__(self, pages, robots="", robots_status=None):
         self.pages, self.robots, self.calls, self.headers = pages, robots, [], {}
+        self.robots_status = robots_status or (200 if robots else 404)
 
     def get(self, url, timeout=None):
         self.calls.append(url)
         if url.endswith("/robots.txt"):
-            return FakeResponse(self.robots, 200 if self.robots else 404)
+            return FakeResponse(self.robots, self.robots_status)
         page = self.pages[url]
         return page.pop(0) if isinstance(page, list) else page
 
@@ -86,6 +96,19 @@ def test_fetcher_respects_robots():
     f = m.Fetcher(delay=0, session=FakeSession({}, robots=f"User-agent: *\nDisallow: /catalogue/"))
     with pytest.raises(PermissionError):
         f.get(PAGE1)
+
+
+def test_unreadable_robots_means_keep_out():
+    s = FakeSession({PAGE1: FakeResponse("ok")}, robots_status=503)
+    with pytest.raises(PermissionError):
+        m.Fetcher(delay=0, session=s).get(PAGE1)
+    assert PAGE1 not in s.calls
+
+
+def test_redirect_to_another_site_is_refused():
+    s = FakeSession({PAGE1: FakeResponse("<html></html>", url="https://evil.test/index.html")})
+    with pytest.raises(PermissionError):
+        m.Fetcher(delay=0, session=s).get(PAGE1)
 
 
 def test_fetcher_retries_on_server_error(monkeypatch):

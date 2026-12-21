@@ -31,10 +31,10 @@ Przykładowe raporty: [`examples/`](examples/).
 
 ## Testy
 
-`python -m pytest`: 13 testów offline (zapisane strony, sztuczna sesja HTTP, tymczasowa baza), m.in. robots.txt, ponawianie, stronicowanie, poprawność raportu.
+`python -m pytest`: 17 testów offline (zapisane strony, sztuczna sesja HTTP, tymczasowa baza), m.in. robots.txt, ponawianie, stronicowanie, poprawność raportu.
 
 Demo działa na [books.toscrape.com](https://books.toscrape.com/), sklepie stworzonym do nauki scrapingu. Historia przed pierwszym skanem jest przykładowa i raport tak ją oznacza. Przy prawdziwych sklepach trzeba sprawdzić ich regulamin.
 
 ---
 
-**EN.** A Python price monitor: polite scraping (robots.txt, delays, retries), price history in SQLite, and an Excel report with changes since the last scan, 30-day lows and a native chart. 13 offline tests.
+**EN.** A Python price monitor: polite scraping (robots.txt, delays, retries), price history in SQLite, and an Excel report with changes since the last scan, 30-day lows and a native chart. 17 offline tests.

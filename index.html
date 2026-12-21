@@ -2,6 +2,8 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor cen: ceny konkurencji w Excelu codziennie</title>
 <meta name="description" content="Skrypt w Pythonie sprawdza ceny w sklepach, zapisuje historię i przygotowuje raport w Excelu.">
@@ -17,12 +19,21 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#080726">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23ffb547%22/%3E%3Cpath d=%22M6 10l7 7 5-4 8 9%22 fill=%22none%22 stroke=%22%23080726%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://images.unsplash.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" integrity="sha384-6p9AefaqUhEVheRlj1mpAkbngHXy9mbYMrIdcIt4Jlc9lOLIablJq3bBsLOjGwZ7" crossorigin="anonymous">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.css" integrity="sha384-gvLq/iOMNnPchdosgVym5huSVkKipHCQaqSw2Eg0V52Mzmlf169ZOsXcNc2cNu8x" crossorigin="anonymous">
+<link rel="canonical" href="https://pv-webdev.github.io/monitor-cen/">
+<link rel="preload" as="font" type="font/woff2" href="fonts/ibm-plex-sans-latin.woff2" crossorigin>
 <style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400 700; font-display: swap; src: url("fonts/ibm-plex-sans-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0-017F, U+0218-021B, U+2010-2027, U+2030, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400 700; font-display: swap; src: url("fonts/ibm-plex-sans-cyr.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+20B4, U+2116; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-mono-400-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0-017F, U+0218-021B, U+2010-2027, U+2030, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-mono-500-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0-017F, U+0218-021B, U+2010-2027, U+2030, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-mono-600-latin.woff2") format("woff2"); unicode-range: U+0020-007E, U+00A0-017F, U+0218-021B, U+2010-2027, U+2030, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-mono-400-cyr.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+20B4, U+2116; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-mono-500-cyr.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+20B4, U+2116; }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-mono-600-cyr.woff2") format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+20B4, U+2116; }
+@font-face { font-family: "Phosphor"; font-display: block; src: url("fonts/icons.woff2") format("woff2"); }
+.ph { font-family: "Phosphor" !important; font-style: normal; font-weight: 400; line-height: 1; speak: never; text-transform: none; -webkit-font-smoothing: antialiased; }
+.ph-alarm::before { content: "\e006"; } .ph-arrow-counter-clockwise::before { content: "\e038"; } .ph-arrow-up-right::before { content: "\e092"; } .ph-chart-line-down::before { content: "\e8b6"; } .ph-database::before { content: "\e1de"; } .ph-github-logo::before { content: "\e576"; } .ph-globe::before { content: "\e288"; } .ph-hand-waving::before { content: "\e580"; } .ph-info::before { content: "\e2ce"; } .ph-microsoft-excel-logo::before { content: "\eb6c"; }
+html.lenis, html.lenis body { height: auto; } .lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; } .lenis [data-lenis-prevent], .lenis [data-lenis-prevent-wheel], .lenis [data-lenis-prevent-touch], .lenis [data-lenis-prevent-vertical], .lenis [data-lenis-prevent-horizontal] { overscroll-behavior: contain; } .lenis.lenis-smooth iframe { pointer-events: none; } .lenis.lenis-autoToggle { transition-property: overflow; transition-duration: 1ms; transition-behavior: allow-discrete; }
 /* One deep theme: midnight indigo with amber. The report preview stays paper-white like the real Excel file. */
 :root {
   --bg: #080726; --surface: #0f0e33; --line: #28265e; --grid: #1a1946;
@@ -34,6 +45,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+.skip { position: fixed; left: 16px; top: -80px; z-index: 60; padding: 14px 20px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -63,7 +76,7 @@ img { display: block; max-width: 100%; height: auto; }
 .nav { display: flex; gap: 24px; margin-right: auto; }
 .nav a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; transition: color .2s; }
 .nav a:hover { color: var(--ink); }
-.lang { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-btn); }
+.lang { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-btn); }
 .lang:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lang select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: 600 14px/1 var(--sans); cursor: pointer; outline: none; }
 .lang option { color: var(--ink); background: var(--surface); }
@@ -101,14 +114,15 @@ img { display: block; max-width: 100%; height: auto; }
 .chart .axis { font: 11px var(--mono); fill: var(--muted); }
 .chart .gl { stroke: rgb(233 237 245 / .08); }
 .chart path { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-.legend { display: grid; gap: 7px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.legend { min-height: 142px; align-content: start; display: grid; gap: 7px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
 .legend li { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .legend i { flex: none; width: 18px; height: 3px; border-radius: 2px; }
 .legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.legend .mono { margin-left: auto; font: 12.5px var(--mono); color: var(--muted); }
+.legend .mono { flex: none; overflow: visible; margin-left: auto; font: 12.5px var(--mono); color: var(--muted); }
 .ribbons { position: relative; height: 330px; margin: 6px -22px 0; }
-.scene3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; mix-blend-mode: screen; }
-.glass.is-3d [data-chart] { display: none; }
+.scene3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the flat chart shows only when there is no 3D (ribbons.js then removes its box) */
+.ribbons + [data-chart] { display: none; }
 [data-tilt] { transition: transform .5s var(--ease); will-change: transform; }
 .tip3d { position: fixed; left: 0; top: 0; z-index: 30; display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; background: rgb(15 14 51 / .92); border: 1px solid var(--line); box-shadow: 0 20px 40px -16px rgb(0 0 0 / .7); font-size: 13px; color: var(--muted); pointer-events: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); max-width: 280px; }
 .tip3d b { font: 600 18px var(--mono); }
@@ -116,7 +130,7 @@ img { display: block; max-width: 100%; height: auto; }
 @keyframes sh { to { background-position: -200% 0; } }
 
 /* price-drop ticker: the one marquee on the page */
-.ticker { border-block: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.ticker { min-height: 58px; border-block: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .ticker-track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
 .ticker:hover .ticker-track { animation-play-state: paused; }
 .tick { display: flex; align-items: center; gap: 12px; padding: 16px 28px; border-right: 1px solid var(--line); font-size: 14.5px; white-space: nowrap; }
@@ -127,7 +141,7 @@ img { display: block; max-width: 100%; height: auto; }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
 /* counters */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 72px; border-block: 1px solid var(--line); }
+.kpis { min-height: 176px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 72px; border-block: 1px solid var(--line); }
 .kpi { padding: 34px 28px; }
 .kpi + .kpi { border-left: 1px solid var(--line); }
 .kpi strong { display: block; font: 600 clamp(48px, 5.5vw, 84px)/.95 var(--mono); letter-spacing: -.05em; }
@@ -138,8 +152,9 @@ img { display: block; max-width: 100%; height: auto; }
 .timeline::after { content: ""; position: absolute; left: 0; top: 22px; height: 2px; width: var(--p, 0%); background: var(--accent); box-shadow: 0 0 14px var(--accent); transition: width .9s cubic-bezier(.16, 1, .3, 1); }
 .timeline.live::before { background: var(--line); }
 @media (max-width: 1000px) { .timeline::after { display: none; } } /* 2x2 grid: no single row to fill */
-.timeline.live li { opacity: .38; transition: opacity .6s; }
-.timeline.live li.on { opacity: 1; }
+.timeline.live time, .timeline.live h3 { color: var(--muted); transition: color .6s; }
+.timeline.live li:not(.on)::before { border-color: var(--line); }
+.timeline.live .on time, .timeline.live .on h3 { color: var(--ink); }
 .timeline li.on::before { background: var(--accent); box-shadow: 0 0 0 6px rgb(255 181 71 / .18); transition: background-color .4s, box-shadow .4s; }
 .morning { margin-top: 40px; border-radius: var(--r-card); background: #05041a; border: 1px solid var(--line); overflow: hidden; }
 .m-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
@@ -147,7 +162,7 @@ img { display: block; max-width: 100%; height: auto; }
 .morning.playing .m-dot { animation: m-blink 1s steps(2) infinite; }
 @keyframes m-blink { 50% { opacity: .25; } }
 .m-clock { margin-left: auto; font: 600 22px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
-.m-replay { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 500 13px var(--sans); cursor: pointer; }
+.m-replay { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 500 13px var(--sans); cursor: pointer; }
 .m-replay:hover { color: var(--ink); border-color: var(--muted); }
 .m-log { min-height: 17.5em; margin: 0; padding: 14px 18px 18px; list-style: none; font: 13.5px/1.75 var(--mono); color: #cdd6ea; }
 .m-log li { display: flex; gap: 16px; animation: m-in .35s cubic-bezier(.16, 1, .3, 1) both; }
@@ -250,7 +265,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 @media (max-width: 1000px) {
   .hero .wrap, .how { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .hero .wrap { min-height: 0; padding-block: 56px 64px; }
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis { min-height: 330px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi:nth-child(3) { border-left: 0; }
   .kpi:nth-child(n+3) { border-top: 1px solid var(--line); }
   .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 40px; }
@@ -278,6 +293,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 </style>
 </head>
 <body>
+<a class="skip" href="#main" data-i18n="skip">Przejdź do treści</a>
 <header class="top">
   <div class="wrap">
     <a class="logo" href="#"><span class="logo-mark" aria-hidden="true"><i class="ph ph-chart-line-down"></i></span><span data-i18n="brand">Monitor cen</span></a>
@@ -295,21 +311,21 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   </div>
 </header>
 
-<main>
+<main id="main">
   <section class="hero" aria-labelledby="hero-title" style="padding:0">
-    <img class="hero-bg" src="https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=1800&h=1100&fit=crop&q=75&auto=format" alt="" width="1800" height="1100" fetchpriority="high">
+    <img class="hero-bg" src="img/hero.webp" srcset="img/hero-900.webp 900w, img/hero.webp 1800w" sizes="100vw" alt="" width="1800" height="1100" fetchpriority="high">
     <div class="wrap">
       <div class="hero-copy">
         <span class="eyebrow"><i class="ph ph-alarm" aria-hidden="true"></i><span data-i18n="hero.eyebrow">Codziennie o 07:00</span></span>
-        <h1 id="hero-title" data-i18n-html="hero.title"></h1>
-        <p class="sub" data-i18n="hero.sub"></p>
+        <h1 id="hero-title" data-i18n-html="hero.title">Ceny konkurencji <em>w Excelu co rano</em></h1>
+        <p class="sub" data-i18n="hero.sub">Skrypt sprawdza ceny w sklepach, zapisuje historię i przygotowuje raport: co staniało, co podrożało i co jest najtaniej od miesiąca.</p>
         <div class="actions">
-          <a class="btn btn-primary" data-xlsx href="examples/report-pl.xlsx" download><i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i><span data-i18n="hero.download"></span></a>
-          <a class="btn btn-ghost" data-repo href="#"><i class="ph ph-github-logo" aria-hidden="true"></i><span data-i18n="hero.code"></span></a>
+          <a class="btn btn-primary" data-xlsx href="examples/report-pl.xlsx" download><i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i><span data-i18n="hero.download">Pobierz przykładowy raport</span></a>
+          <a class="btn btn-ghost" data-repo href="#"><i class="ph ph-github-logo" aria-hidden="true"></i><span data-i18n="hero.code">Kod na GitHubie</span></a>
         </div>
       </div>
       <div class="glass chart" data-tilt="4">
-        <p class="card-title" data-i18n="chart.title"></p>
+        <p class="card-title" data-i18n="chart.title">5 produktów z największymi wahaniami cen, 30 dni</p>
         <div class="ribbons" data-ribbons aria-hidden="true"></div>
         <div data-chart><div class="skeleton" aria-hidden="true"></div></div>
         <ul class="legend" data-legend></ul>
@@ -317,48 +333,48 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
     </div>
   </section>
 
-  <div class="ticker" role="region" data-i18n-attr="aria-label:ticker.label"><div class="ticker-track" data-ticker></div></div>
+  <div class="ticker" role="region" data-i18n-attr="aria-label:ticker.label" aria-label="Największe zmiany cen z raportu"><div class="ticker-track" data-ticker></div></div>
 
   <div class="wrap kpis" data-kpis data-depth></div>
 
   <section class="wrap" id="poranek" aria-labelledby="mo-title" data-depth>
-    <div class="sec-head reveal"><h2 id="mo-title" data-i18n="mo.title"></h2><p data-i18n="mo.sub"></p></div>
+    <div class="sec-head reveal"><h2 id="mo-title" data-i18n="mo.title">Jeden poranek z monitorem</h2><p data-i18n="mo.sub">Komputer albo serwer uruchamia skrypt sam. Ty tylko otwierasz gotowy plik.</p></div>
     <ol class="timeline reveal">
-      <li><time>07:00</time><h3 data-i18n="mo.1.t"></h3><p data-i18n="mo.1.p"></p></li>
-      <li><time>+15 s</time><h3 data-i18n="mo.2.t"></h3><p data-i18n="mo.2.p"></p></li>
-      <li><time>+16 s</time><h3 data-i18n="mo.3.t"></h3><p data-i18n="mo.3.p"></p></li>
-      <li><time>07:30</time><h3 data-i18n="mo.4.t"></h3><p data-i18n="mo.4.p"></p></li>
+      <li><time>07:00</time><h3 data-i18n="mo.1.t">Start według harmonogramu</h3><p data-i18n="mo.1.p">Skrypt sprawdza robots.txt i zaczyna od pierwszej kategorii.</p></li>
+      <li><time>+15 s</time><h3 data-i18n="mo.2.t">107 cen zebranych</h3><p data-i18n="mo.2.p">9 stron z przerwą między zapytaniami, bez obciążania sklepu.</p></li>
+      <li><time>+16 s</time><h3 data-i18n="mo.3.t">Historia i raport gotowe</h3><p data-i18n="mo.3.p">Ceny trafiają do bazy, a raport Excel do folderu.</p></li>
+      <li><time>07:30</time><h3 data-i18n="mo.4.t">Kawa i decyzje</h3><p data-i18n="mo.4.p">Widzisz, kto obniżył ceny, i reagujesz, zanim zrobią to klienci.</p></li>
     </ol>
     <div class="morning reveal" data-morning>
-      <div class="m-head"><span class="m-dot" aria-hidden="true"></span><span data-i18n="ml.live"></span><span class="m-clock" data-mclock aria-hidden="true">07:00:00</span>
-        <button class="m-replay" type="button" data-mreplay><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><span data-i18n="ml.replay"></span></button></div>
+      <div class="m-head"><span class="m-dot" aria-hidden="true"></span><span data-i18n="ml.live">Odtworzenie poranka</span><span class="m-clock" data-mclock aria-hidden="true">07:00:00</span>
+        <button class="m-replay" type="button" data-mreplay><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><span data-i18n="ml.replay">Jeszcze raz</span></button></div>
       <ol class="m-log" data-mlog aria-live="off"></ol>
     </div>
   </section>
 
   <section class="wrap" id="raport" aria-labelledby="rep-title" style="padding-top:0" data-depth>
-    <div class="sec-head reveal"><h2 id="rep-title" data-i18n="report.title"></h2><p data-i18n="report.sub"></p></div>
+    <div class="sec-head reveal"><h2 id="rep-title" data-i18n="report.title">Co jest w raporcie</h2><p data-i18n="report.sub">To prawdziwy plik wygenerowany przez skrypt, otwarty w przeglądarce. Kliknij komórkę, żeby zobaczyć wartość, albo pobierz go i otwórz w Excelu.</p></div>
     <div class="sheet reveal">
       <div class="sheet-bar"><i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i><span data-sheet-name></span></div>
       <div class="fx"><b>fx</b><output data-fx></output></div>
-      <div class="grid-wrap" data-grid tabindex="0" data-i18n-attr="aria-label:report.title"><p style="padding:20px;color:#586070" data-i18n="loading"></p></div>
+      <div class="grid-wrap" data-grid tabindex="0" data-i18n-attr="aria-label:report.title" aria-label="Co jest w raporcie"><p style="padding:20px;color:#586070" data-i18n="loading">Wczytuję raport…</p></div>
       <div class="tabs" role="tablist" data-tabs></div>
     </div>
-    <p class="note"><i class="ph ph-info" aria-hidden="true"></i><span data-i18n="note.demo"></span></p>
+    <p class="note"><i class="ph ph-info" aria-hidden="true"></i><span data-i18n="note.demo">Demo działa na books.toscrape.com, sklepie stworzonym do nauki scrapingu. Historia przed pierwszym skanem jest przykładowa i raport tak ją oznacza.</span></p>
   </section>
 
   <section class="wrap how" id="jak" data-depth>
     <div class="reveal">
-      <h2 data-i18n="how.title"></h2>
+      <h2 data-i18n="how.title">Jak to działa</h2>
       <ul class="steps">
-        <li><i class="ph ph-hand-waving" aria-hidden="true"></i><div><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1.p"></p></div></li>
-        <li><i class="ph ph-database" aria-hidden="true"></i><div><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2.p"></p></div></li>
-        <li><i class="ph ph-alarm" aria-hidden="true"></i><div><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3.p"></p></div></li>
+        <li><i class="ph ph-hand-waving" aria-hidden="true"></i><div><h3 data-i18n="how.1.t">Sprawdza ceny grzecznie</h3><p data-i18n="how.1.p">Czyta robots.txt, robi przerwy między zapytaniami i ponawia je przy błędach serwera. Nie obciąża sklepu.</p></div></li>
+        <li><i class="ph ph-database" aria-hidden="true"></i><div><h3 data-i18n="how.2.t">Zapisuje historię</h3><p data-i18n="how.2.p">Każdy skan trafia do bazy SQLite, więc raport porównuje ceny z poprzednim skanem i z ostatnimi 30 dniami.</p></div></li>
+        <li><i class="ph ph-alarm" aria-hidden="true"></i><div><h3 data-i18n="how.3.t">Działa sam</h3><p data-i18n="how.3.p">Uruchamiany co rano z Harmonogramu zadań Windows albo przez cron. Raport czeka w folderze.</p></div></li>
       </ul>
     </div>
     <div class="reveal">
-      <h2 data-i18n="code.title"></h2>
-<pre><span class="c"># pip install -r requirements.txt</span>
+      <h2 data-i18n="code.title">Uruchomienie</h2>
+<pre tabindex="0" data-i18n-attr="aria-label:code.title" aria-label="Uruchomienie"><span class="c"># pip install -r requirements.txt</span>
 <span class="k">python</span> monitor.py scrape --categories travel_2 mystery_3
 <span class="k">python</span> monitor.py report --out raport.xlsx --lang pl
 
@@ -376,29 +392,20 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 
   <div class="wrap" data-depth>
     <section class="offer reveal" aria-labelledby="offer-title">
-      <div><h2 id="offer-title" data-i18n="offer.title"></h2><p data-i18n="offer.p"></p></div>
-      <a class="btn" data-portfolio href="#"><span data-i18n="offer.cta"></span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
+      <div><h2 id="offer-title" data-i18n="offer.title">Chcesz śledzić ceny swojej konkurencji?</h2><p data-i18n="offer.p">Dostosuję skrypt do wybranych sklepów, hurtowni albo ofert na Allegro i ustawię codzienny raport.</p></div>
+      <a class="btn" data-portfolio href="#"><span data-i18n="offer.cta">Zobacz portfolio</span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
     </section>
   </div>
 </main>
-<footer><div class="wrap"><span data-i18n="footer"></span><span>Python · requests · BeautifulSoup · SQLite · openpyxl</span></div></footer>
+<footer><div class="wrap"><span data-i18n="footer">Projekt portfolio. Dane demo pochodzą z books.toscrape.com.</span><span>Python · requests · BeautifulSoup · SQLite · openpyxl</span></div></footer>
 
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<script src="vendor/jszip.min.js" defer></script>
+<script src="vendor/exceljs.min.js" defer></script>
+<script src="vendor/lenis.min.js" defer></script>
 <script src="site.js" defer></script>
-<script src="tilt.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" integrity="sha384-z+kih++H4MusvnV4RVSUxpzFn/GVoeNl+dnM4RUkmy8lIBvvB4E1q9sINYhS9Bcj" crossorigin="anonymous"></script>
 <script src="scroll3d.js" defer></script>
 <script src="fx.js" defer></script>
-<script type="importmap">{
- "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
- },
- "integrity": {
-  "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
-  "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+"
- }
-}</script>
+<script src="tilt.js" defer></script>
 <script type="module" src="ribbons.js"></script>
 </body>
 </html>

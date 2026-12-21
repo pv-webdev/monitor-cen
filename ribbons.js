@@ -1,7 +1,6 @@
-// Page-wide 3D. 30 days of prices for the 5 biggest movers glow as ribbons pinned to the hero card and swing round
-// as you scroll; a field of data points drifts in depth through the rest of the page.
-// The layer sits above the page (screen blend), because the hero photo would hide a layer behind it.
-import * as THREE from "three";
+// 30 days of prices for the 5 biggest movers glow as ribbons inside the hero card and swing round as you scroll.
+// Nothing is drawn once the card is off screen.
+import * as THREE from "./vendor/three.js";
 
 const host = document.querySelector("[data-ribbons]");
 if (host) {
@@ -20,90 +19,50 @@ function start(host) {
     host.remove(); // no WebGL: the flat SVG chart stays
     return;
   }
-  document.body.append(canvas);
+  host.append(canvas);
   host.closest(".glass").classList.add("is-3d");
   const perf3d = window.perf3d;
   renderer.setPixelRatio(perf3d.dpr());
   scene = new THREE.Scene();
-  const FOV = 34, CAM_Z = 14;
+  const FOV = 34, LANES_W = 11.5;
   camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
-  camera.position.z = CAM_Z;
   lanes = new THREE.Group();
   scene.add(lanes);
   build();
   addEventListener("monitor:series", build); // a new language reloads the workbook
 
-  // data points through the page: amber and cyan, at many depths
-  const narrow = matchMedia("(max-width: 640px)").matches;
-  const N = narrow ? 500 : 1400;
-  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), seed = new Float32Array(N);
-  const palette = [new THREE.Color(0xffb547), new THREE.Color(0x5ee7ff), new THREE.Color(0xb9a6ff)];
-  for (let i = 0; i < N; i++) {
-    pos[i * 3] = (Math.random() - 0.5) * 30;
-    pos[i * 3 + 1] = Math.random();           // 0..1 along the page height, placed in the shader
-    pos[i * 3 + 2] = -16 + Math.random() * 14;
-    palette[i % 3].toArray(col, i * 3);
-    seed[i] = Math.random();
-  }
-  const pg = new THREE.BufferGeometry();
-  pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  pg.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  pg.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
-  pg.setDrawRange(0, perf3d.count(N)); // light mode draws a share of the points
-  const pu = { uTime: { value: 0 }, uTotal: { value: 1 }, uPixel: { value: renderer.getPixelRatio() } };
-  scene.add(new THREE.Points(pg, new THREE.ShaderMaterial({
-    uniforms: pu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
-    vertexShader: `uniform float uTime; uniform float uTotal; uniform float uPixel; attribute float aSeed; varying vec3 vC; varying float vA;
-      void main() { vec3 p = position; p.y = 4.0 - p.y * uTotal + sin(uTime * 0.5 + aSeed * 30.0) * 0.3; p.x += cos(uTime * 0.3 + aSeed * 20.0) * 0.2;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = (3.0 + aSeed * 6.0) * uPixel * (16.0 / -mv.z); vC = color; vA = 0.55 + 0.4 * sin(uTime * 2.0 + aSeed * 50.0); }`,
-    fragmentShader: `varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vC, smoothstep(0.5, 0.0, d) * vA); }`,
-  })));
-
   const resize = () => {
-    renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight;
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.position.z = LANES_W / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect); // the lanes fill the width
     camera.updateProjectionMatrix();
   };
-  addEventListener("resize", resize);
+  new ResizeObserver(resize).observe(host);
   resize();
-  perf3d.onLite(() => { renderer.setPixelRatio(1); pu.uPixel.value = 1; pg.setDrawRange(0, perf3d.count(N)); resize(); });
+  perf3d.onLite(() => { renderer.setPixelRatio(1); resize(); });
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pointer = new THREE.Vector2();
   addEventListener("pointermove", e => pointer.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5), { passive: true });
-  const worldPerPx = () => (2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / innerHeight;
-  const ray = new THREE.Vector3();
-  const onPlane = (x, y) => {
-    ray.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
-    return camera.position.clone().addScaledVector(ray, -camera.position.z / ray.z);
-  };
-  const LANES_W = 11.5;
   const pace = reduce ? 0.6 : 1; // calmer, not frozen, with reduced motion
   let t = 0, last = performance.now();
-  renderer.setAnimationLoop(now => {
+  const frame = now => {
     t += Math.min(0.05, (now - last) / 1000) * pace;
     last = now;
-    const s = window.scroll3d || { y: scrollY, velocity: 0 };
-    const k = worldPerPx();
-    camera.position.x += (pointer.x * 0.8 - camera.position.x) * 0.05;
-    camera.position.y = -s.y * k - pointer.y * 0.4;
-    camera.lookAt(camera.position.x * 0.4, camera.position.y, 0);
-    camera.updateMatrixWorld();
-    pu.uTime.value = t;
-    pu.uTotal.value = document.documentElement.scrollHeight * k;
-
-    // ribbons pinned to the card; they swing round and recede while the hero scrolls away
-    const r = host.getBoundingClientRect();
-    const hp = THREE.MathUtils.clamp(s.y / (innerHeight * 0.9), 0, 1);
-    const c = onPlane(r.left + r.width / 2, r.top + r.height / 2), l = onPlane(r.left, r.top + r.height / 2);
-    lanes.position.copy(c).setZ(-hp * 2.5);
-    lanes.scale.setScalar(((c.x - l.x) * 2) / LANES_W);
+    const y = window.scroll3d?.y ?? scrollY;
+    const hp = THREE.MathUtils.clamp(y / (innerHeight * 0.9), 0, 1);
     lanes.rotation.x += (0.38 + pointer.y * 0.1 + hp * 0.5 - lanes.rotation.x) * 0.06;
     lanes.rotation.y += (-0.6 + Math.sin(t * 0.18) * 0.3 + pointer.x * 0.45 + hp * 1.4 - lanes.rotation.y) * 0.05;
     hover(hp);
     renderer.render(scene, camera);
-  });
+  };
+  new IntersectionObserver(([e]) => {
+    last = performance.now();
+    renderer.setAnimationLoop(e.isIntersecting ? frame : null);
+    if (!e.isIntersecting) tip.hidden = true;
+  }).observe(host);
 }
 
 // hover a ribbon: a bright dot rides along it and a tooltip names the product, the day and the price
@@ -111,14 +70,16 @@ const tip = Object.assign(document.createElement("div"), { className: "tip3d", h
 document.body.append(tip);
 const ndc = new THREE.Vector2(9, 9), caster = new THREE.Raycaster();
 addEventListener("pointermove", e => {
-  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (!renderer) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 16}px)`;
 }, { passive: true });
 let tipKey = "";
 function hover(hp) {
   if (!geom || hp > 0.4) { marker && (marker.visible = false); tip.hidden = true; tipKey = ""; return; }
   caster.setFromCamera(ndc, camera);
-  const hit = caster.intersectObjects(curtains, false)[0];
+  const hit = Math.max(Math.abs(ndc.x), Math.abs(ndc.y)) <= 1 && caster.intersectObjects(curtains, false)[0];
   if (!hit) { marker.visible = false; tip.hidden = true; tipKey = ""; return; }
   const { series, names, dates, cur, colors } = window.monitorSeries;
   const i = hit.object.userData.lane, local = geom.inner.worldToLocal(hit.point.clone());
@@ -134,7 +95,7 @@ function hover(hp) {
   const lang = document.documentElement.lang;
   const day = new Intl.DateTimeFormat({ pl: "pl-PL", en: "en-GB", uk: "uk-UA", ru: "ru-RU" }[lang] || "pl-PL", { day: "numeric", month: "long" }).format(dates[j]);
   const esc = x => String(x).replace(/[&<>]/g, "");
-  tip.innerHTML = `<b style="color:${colors[i]}">${esc(cur)}${v.toFixed(2)}</b><span>${esc(names[i])}</span><span>${day}</span>`;
+  tip.innerHTML = `<b style="color:${colors[i]}">${esc(cur)}${window.num2(v)}</b><span>${esc(names[i])}</span><span>${day}</span>`;
   tip.hidden = false;
 }
 

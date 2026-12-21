@@ -3,7 +3,7 @@ const REPO_URL = "https://github.com/pv-webdev/monitor-cen";
 const PORTFOLIO_URL = "../"; // the hub sits one level up, on GitHub Pages and with serve.py
 
 const I18N = {
-  pl: {
+  pl: { skip: "Przejdź do treści",
     "meta.title": "Monitor cen: ceny konkurencji w Excelu codziennie", brand: "Monitor cen", "lang.label": "Język",
     "nav.report": "Raport", "nav.how": "Jak działa", "nav.code": "Kod",
     "hero.title": "Ceny konkurencji <em>w Excelu co rano</em>",
@@ -37,7 +37,7 @@ const I18N = {
     "ml.live": "Odtworzenie poranka", "ml.replay": "Jeszcze raz", "ml.start": "start · robots.txt OK · harmonogram 07:00", "ml.page": "strona {i}/{n} ▸ {c} cen", "ml.done": "zebrano {n} cen, bez błędów", "ml.hist": "historia +{n} wierszy · {file} gotowy", "ml.coffee": "{a} taniej · {b} drożej · {c} najtaniej od 30 dni",
     loading: "Wczytuję raport…", error: "Nie udało się wczytać raportu.",
   },
-  en: {
+  en: { skip: "Skip to content",
     "meta.title": "Price monitor: competitor prices in Excel every morning", brand: "Price monitor", "lang.label": "Language",
     "nav.report": "Report", "nav.how": "How it works", "nav.code": "Code",
     "hero.title": "Competitor prices <em>in Excel by 7 am</em>",
@@ -71,7 +71,7 @@ const I18N = {
     "ml.live": "Morning replay", "ml.replay": "Play again", "ml.start": "start · robots.txt OK · schedule 07:00", "ml.page": "page {i}/{n} ▸ {c} prices", "ml.done": "{n} prices collected, no errors", "ml.hist": "history +{n} rows · {file} ready", "ml.coffee": "{a} cheaper · {b} pricier · {c} lowest in 30 days",
     loading: "Loading the report…", error: "Couldn't load the report.",
   },
-  uk: {
+  uk: { skip: "Перейти до вмісту",
     "meta.title": "Моніторинг цін: ціни конкурентів в Excel щоранку", brand: "Моніторинг цін", "lang.label": "Мова",
     "nav.report": "Звіт", "nav.how": "Як працює", "nav.code": "Код",
     "hero.title": "Ціни конкурентів <em>в Excel щоранку</em>",
@@ -105,7 +105,7 @@ const I18N = {
     "ml.live": "Повтор ранку", "ml.replay": "Ще раз", "ml.start": "старт · robots.txt OK · розклад 07:00", "ml.page": "сторінка {i}/{n} ▸ {c} цін", "ml.done": "зібрано {n} цін, без помилок", "ml.hist": "історія +{n} рядків · {file} готовий", "ml.coffee": "{a} дешевше · {b} дорожче · {c} найдешевше за 30 днів",
     loading: "Завантажую звіт…", error: "Не вдалося завантажити звіт.",
   },
-  ru: {
+  ru: { skip: "Перейти к содержанию",
     "meta.title": "Мониторинг цен: цены конкурентов в Excel каждое утро", brand: "Мониторинг цен", "lang.label": "Язык",
     "nav.report": "Отчёт", "nav.how": "Как работает", "nav.code": "Код",
     "hero.title": "Цены конкурентов <em>в Excel по утрам</em>",
@@ -153,6 +153,10 @@ let lang = (() => {
 const t = k => I18N[lang][k] ?? I18N.pl[k] ?? k;
 let wb = null, active = 0, loadSeq = 0;
 
+const LOCALE = { pl: "pl-PL", en: "en-GB", uk: "uk-UA", ru: "ru-RU" };
+const num2 = window.num2 = v => new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(v);
+const pct1 = v => new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v * 100) + "%";
+
 /* cell value -> display text, using the cell's number format */
 function show(cell) {
   let v = cell.value;
@@ -166,10 +170,9 @@ function show(cell) {
   if (v instanceof Date) return { text: v.toISOString().slice(0, 10), num: true };
   if (typeof v === "number") {
     const cur = (fmt.match(/"([^"0#,.]+)"/) || [])[1];
-    if (fmt.includes("%")) return { text: (v > 0 ? "+" : "") + (v * 100).toFixed(1).replace(".", lang === "en" ? "." : ",") + "%", num: true, sign: Math.sign(v) };
+    if (fmt.includes("%")) return { text: (v > 0 ? "+" : "") + pct1(v), num: true, sign: Math.sign(v) };
     if (cur) {
-      const n = new Intl.NumberFormat({ pl: "pl-PL", en: "en-GB", uk: "uk-UA", ru: "ru-RU" }[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(v);
-      return { text: fmt.startsWith('"') ? `${cur}${n}` : `${n} ${cur}`, num: true };
+      return { text: fmt.startsWith('"') ? `${cur}${num2(v)}` : `${num2(v)} ${cur}`, num: true };
     }
     return { text: String(v), num: true };
   }
@@ -218,7 +221,7 @@ function renderChart() {
   $("[data-chart]").innerHTML = lineSvg(window.monitorSeries, colors, 560, 280);
   $("[data-legend]").innerHTML = names.map((n, i) => {
     const last = [...series[i]].reverse().find(v => v !== null);
-    return `<li><i style="background:${colors[i]}"></i><span>${esc(n)}</span><span class="mono">${cur}${last?.toFixed(2) ?? ""}</span></li>`;
+    return `<li><i style="background:${colors[i]}"></i><span>${esc(n)}</span><span class="mono">${last === undefined ? "" : cur + num2(last)}</span></li>`;
   }).join("");
 }
 
@@ -255,7 +258,7 @@ function renderTicker() {
     if (typeof pct === "number" && pct !== 0) moves.push({ title: title?.text ?? title, price: show(row.getCell(3)).text, pct });
   }
   moves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  const html = moves.slice(0, 16).map(m => `<span class="tick"><b>${esc(m.title)}</b><span class="price">${esc(m.price)}</span><span class="${m.pct < 0 ? "down" : "up"}">${m.pct < 0 ? "▼" : "▲"} ${Math.abs(m.pct * 100).toFixed(1)}%</span></span>`).join("");
+  const html = moves.slice(0, 16).map(m => `<span class="tick"><b>${esc(m.title)}</b><span class="price">${esc(m.price)}</span><span class="${m.pct < 0 ? "down" : "up"}">${m.pct < 0 ? "▼" : "▲"} ${pct1(Math.abs(m.pct))}</span></span>`).join("");
   $("[data-ticker]").innerHTML = html + `<span aria-hidden="true" style="display:contents">${html}</span>`; // two copies make the loop seamless
 }
 
@@ -321,7 +324,7 @@ $("[data-grid]").addEventListener("pointermove", e => {
   line.setAttribute("x1", lx); line.setAttribute("x2", lx); line.setAttribute("visibility", "visible");
   const d = ms.dates[i];
   tip.innerHTML = `<b>${d.toISOString().slice(0, 10)}</b>` + ms.names.map((n, k) => ms.series[k][i] === null ? "" :
-    `<span><i style="background:${XL_COLORS[k]}"></i>${esc(n.length > 24 ? n.slice(0, 23) + "…" : n)}<em>${ms.cur}${ms.series[k][i].toFixed(2)}</em></span>`).join("");
+    `<span><i style="background:${XL_COLORS[k]}"></i>${esc(n.length > 24 ? n.slice(0, 23) + "…" : n)}<em>${ms.cur}${num2(ms.series[k][i])}</em></span>`).join("");
   tip.hidden = false;
   const br = box.getBoundingClientRect();
   tip.style.left = `${Math.min(e.clientX - br.left + 14, br.width - tip.offsetWidth - 8)}px`;
@@ -430,8 +433,15 @@ function prepMorning() {
   // clock keyframes: real seconds -> script seconds; it races through the quiet half hour
   const keys = [[0, 0], [0.4, 0], [4.9, 15], [5.5, 16], [5.7, 16], [8.7, 1800], [99, 1800]];
   morning = { ev, keys, fmt };
+  // reserve the height of the finished log, so the page below does not jump while lines appear
+  const log = $("[data-mlog]");
+  log.style.minHeight = "";
+  log.innerHTML = ev.map(e => logRow(e, fmt)).join("");
+  log.style.minHeight = `${log.offsetHeight}px`;
+  log.innerHTML = "";
   if (morningPlayed) paintMorning(99); // a language switch: show the finished morning in the new language
 }
+const logRow = (e, fmt) => `<li><time>${fmt(e.s)}</time><span>${e.html}</span></li>`;
 function paintMorning(el) {
   const { ev, keys, fmt } = morning;
   let s = 0;
@@ -440,7 +450,7 @@ function paintMorning(el) {
   const shown = ev.filter(e => e.at <= el);
   const log = $("[data-mlog]");
   if (log.children.length > shown.length || log.dataset.lang !== lang) { log.innerHTML = ""; log.dataset.lang = lang; }
-  if (log.children.length < shown.length) log.insertAdjacentHTML("beforeend", shown.slice(log.children.length).map(e => `<li><time>${fmt(e.s)}</time><span>${e.html}</span></li>`).join(""));
+  if (log.children.length < shown.length) log.insertAdjacentHTML("beforeend", shown.slice(log.children.length).map(e => logRow(e, fmt)).join(""));
   const steps = $$(".timeline li"), lit = Math.max(-1, ...shown.map(e => e.step ?? -1));
   steps.forEach((li, i) => li.classList.toggle("on", i <= lit));
   const ol = $(".timeline");
