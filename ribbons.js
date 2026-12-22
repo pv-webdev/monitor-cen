@@ -8,7 +8,7 @@ if (host) {
   else addEventListener("monitor:series", () => start(host), { once: true });
 }
 
-let renderer, scene, camera, lanes, curtains = [], marker, geom = null;
+let renderer, scene, camera, lanes, marker, geom = null;
 
 function start(host) {
   const canvas = document.createElement("canvas");
@@ -20,6 +20,13 @@ function start(host) {
     return;
   }
   host.append(canvas);
+  // offsetX/Y are measured on the canvas itself, so the tilt of the card does not shift them
+  canvas.addEventListener("pointermove", e => {
+    cursor = { x: e.offsetX, y: e.offsetY };
+    const w = tip.offsetWidth || 260;
+    tip.style.transform = `translate(${Math.min(e.clientX + 16, document.documentElement.clientWidth - w - 8)}px, ${e.clientY + 16}px)`;
+  }, { passive: true });
+  canvas.addEventListener("pointerleave", () => { cursor = null; });
   host.closest(".glass").classList.add("is-3d");
   const perf3d = window.perf3d;
   renderer.setPixelRatio(perf3d.dpr());
@@ -47,46 +54,58 @@ function start(host) {
   const pointer = new THREE.Vector2();
   addEventListener("pointermove", e => pointer.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5), { passive: true });
   const pace = reduce ? 0.6 : 1; // calmer, not frozen, with reduced motion
-  let t = 0, last = performance.now();
+  let sway = 0, last = performance.now();
   const frame = now => {
-    t += Math.min(0.05, (now - last) / 1000) * pace;
+    const dt = Math.min(0.05, (now - last) / 1000) * pace;
     last = now;
     const y = window.scroll3d?.y ?? scrollY;
     const hp = THREE.MathUtils.clamp(y / (innerHeight * 0.9), 0, 1);
-    lanes.rotation.x += (0.38 + pointer.y * 0.1 + hp * 0.5 - lanes.rotation.x) * 0.06;
-    lanes.rotation.y += (-0.6 + Math.sin(t * 0.18) * 0.3 + pointer.x * 0.45 + hp * 1.4 - lanes.rotation.y) * 0.05;
+    const still = cursor && !hp; // the chart holds still under the cursor, so the line does not slide away from it
+    if (!still) sway += dt;
+    if (!still) lanes.rotation.x += (0.38 + pointer.y * 0.1 + hp * 0.5 - lanes.rotation.x) * 0.06;
+    if (!still) lanes.rotation.y += (-0.6 + Math.sin(sway * 0.18) * 0.3 + pointer.x * 0.45 + hp * 1.4 - lanes.rotation.y) * 0.05;
     hover(hp);
     renderer.render(scene, camera);
   };
   new IntersectionObserver(([e]) => {
     last = performance.now();
     renderer.setAnimationLoop(e.isIntersecting ? frame : null);
-    if (!e.isIntersecting) tip.hidden = true;
+    if (!e.isIntersecting) hide();
   }).observe(host);
 }
 
-// hover a ribbon: a bright dot rides along it and a tooltip names the product, the day and the price
+// hover: the dot sits on the line nearest to the cursor on screen, a tooltip names the product, the day and the price
 const tip = Object.assign(document.createElement("div"), { className: "tip3d", hidden: true });
 document.body.append(tip);
-const ndc = new THREE.Vector2(9, 9), caster = new THREE.Raycaster();
-addEventListener("pointermove", e => {
-  if (!renderer) return;
-  const r = renderer.domElement.getBoundingClientRect();
-  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 16}px)`;
-}, { passive: true });
-let tipKey = "";
+const REACH = 24, spot = new THREE.Vector3(); // REACH: how close to a line, in px, the cursor has to be
+let cursor = null, tipKey = "";
+const hide = () => { if (marker) marker.visible = false; tip.hidden = true; tipKey = ""; };
+const place = (v, i, j) => spot.set((j / (geom.n - 1) - 0.5) * geom.W, 0.15 + ((v - geom.lo) / (geom.hi - geom.lo || 1)) * geom.H, (i - (window.monitorSeries.series.length - 1) / 2) * geom.LANE);
+function nearest() {
+  const { clientWidth: w, clientHeight: h } = renderer.domElement;
+  let best = null, reach = REACH;
+  lanes.updateWorldMatrix(true, true);
+  window.monitorSeries.series.forEach((s, i) => {
+    let prev = null;
+    s.forEach((v, j) => {
+      if (v === null) return;
+      geom.inner.localToWorld(place(v, i, j)).project(camera);
+      const p = { j, x: (spot.x + 1) / 2 * w, y: (1 - spot.y) / 2 * h }, a = prev || p;
+      const dx = p.x - a.x, dy = p.y - a.y;
+      const k = THREE.MathUtils.clamp(((cursor.x - a.x) * dx + (cursor.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      const d = Math.hypot(a.x + dx * k - cursor.x, a.y + dy * k - cursor.y);
+      if (d < reach) { reach = d; best = { i, j: k < 0.5 ? a.j : j, from: a.j, to: j, k }; }
+      prev = p;
+    });
+  });
+  return best;
+}
 function hover(hp) {
-  if (!geom || hp > 0.4) { marker && (marker.visible = false); tip.hidden = true; tipKey = ""; return; }
-  caster.setFromCamera(ndc, camera);
-  const hit = Math.max(Math.abs(ndc.x), Math.abs(ndc.y)) <= 1 && caster.intersectObjects(curtains, false)[0];
-  if (!hit) { marker.visible = false; tip.hidden = true; tipKey = ""; return; }
+  const hit = geom && cursor && hp <= 0.4 && nearest();
+  if (!hit) return hide();
   const { series, names, dates, cur, colors } = window.monitorSeries;
-  const i = hit.object.userData.lane, local = geom.inner.worldToLocal(hit.point.clone());
-  const j = Math.round(THREE.MathUtils.clamp(local.x / geom.W + 0.5, 0, 1) * (geom.n - 1));
-  const v = series[i][j];
-  if (v === null || v === undefined) { marker.visible = false; tip.hidden = true; tipKey = ""; return; }
-  marker.position.set((j / (geom.n - 1) - 0.5) * geom.W, 0.15 + ((v - geom.lo) / (geom.hi - geom.lo || 1)) * geom.H, (i - (series.length - 1) / 2) * geom.LANE);
+  const { i, j, from, to, k } = hit, v = series[i][j];
+  marker.position.copy(place(series[i][from], i, from)).lerp(place(series[i][to], i, to), k); // glides along the line, right under the cursor
   marker.material.color.set(colors[i]);
   marker.visible = true;
   const key = i + ":" + j;
@@ -112,7 +131,6 @@ function build() {
   const { series, colors } = window.monitorSeries;
   disposeTree(lanes); // a language switch rebuilds every ribbon
   lanes.clear();
-  curtains = [];
   const all = series.flat().filter(v => v !== null);
   const lo = Math.min(...all), hi = Math.max(...all);
   const W = 9, H = 3.8, LANE = 1.05;
@@ -153,9 +171,7 @@ function build() {
       vertexShader: "attribute float alpha; varying float vA; void main() { vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: "uniform vec3 uColor; varying float vA; void main() { gl_FragColor = vec4(uColor, vA); }",
     }));
-    curtain.userData.lane = i;
     inner.add(curtain);
-    curtains.push(curtain);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
     dot.position.copy(p[p.length - 1]);
     inner.add(dot);
